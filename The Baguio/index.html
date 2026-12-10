@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The Baguio Guide – Things to Do, Map &amp; Travel Tips for Baguio City</title>
+<meta name="claude:search" content="A travel guide website for Baguio City, Philippines, with an interactive illustrated map, a 3-day itinerary, a Google Maps directions navigator, top attractions, food spots, getting-there tips and a FAQ. Styled in pine green and cream. Also known as a Summer Capital of the Philippines tourist guide.">
+<meta name="description" content="The Baguio Guide: top things to do in Baguio City, an interactive map, turn-by-turn navigation via Google Maps, how to get there, best time to visit and local tips.">
+<link rel="canonical" href="https://thebaguioguide.example/">
+<meta property="og:title" content="The Baguio Guide">
+<meta property="og:description" content="Attractions, map, navigator and practical tips for visiting Baguio City, Philippines.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"TouristDestination","name":"Baguio City","description":"Highland city in Benguet, Philippines, known as the Summer Capital of the Philippines for its cool pine-forested climate.","touristType":["Nature lovers","Families","Art and culture travelers"],"geo":{"@type":"GeoCoordinates","latitude":16.4023,"longitude":120.596},"containedInPlace":{"@type":"Country","name":"Philippines"}}
+</script>
+<script src="script.js" defer></script>
+</head>
+<body>
+<header><div class="wrap bar">
+<a class="logo" href="#top">The Baguio <span>Guide</span></a>
+<nav aria-label="Main"><a href="#map">Map</a><a href="#transport">Jeepney &amp; Grab</a><a href="#places">Places</a><a href="#culture">Culture &amp; products</a><a href="#itinerary">Itinerary</a><a href="#plan">Plan your trip</a><a href="#faq">FAQ</a></nav>
+<div class="auth-actions" id="auth-actions"><button class="auth-link" id="open-login" type="button">Log in</button><button class="btn auth-signup" id="open-signup" type="button">Sign up</button></div>
+</div></header>
+
+<main id="top">
+<div class="wrap hero">
+<div class="eyebrow">Baguio City, Benguet, Philippines</div>
+<h1>Your trusted guide to the Summer Capital</h1>
+<p>Pine forests, cool mountain air, markets, museums and strawberry taho. Plan your visit with an illustrated map, one-tap Google Maps directions and practical local advice.</p>
+<p><a class="btn" href="#map">Open the map</a> &nbsp; <a class="btn alt" href="#places">Browse places</a></p>
+<div class="facts">
+<div class="fact"><b>~1,540 m</b><small>Elevation above sea level</small></div>
+<div class="fact"><b>15–23 °C</b><small>Typical year-round range</small></div>
+<div class="fact"><b>~250 km</b><small>North of Manila</small></div>
+<div class="fact"><b>Nov–May</b><small>Driest, best months</small></div>
+</div>
+<div class="weather-card" id="weather" aria-live="polite">
+<div class="weather-main">
+<span class="weather-icon" id="weather-icon" aria-hidden="true">⛅</span>
+<div><small>Live weather in</small><b>Baguio City</b></div>
+</div>
+<div class="weather-reading"><strong id="weather-temp">-- °C</strong><span id="weather-condition">Loading weather…</span></div>
+<div class="weather-details">
+<span><small>Feels like</small><b id="weather-feels">-- °C</b></span>
+<span><small>Humidity</small><b id="weather-humidity">--%</b></span>
+<span><small>Wind</small><b id="weather-wind">-- km/h</b></span>
+</div>
+<time class="weather-updated" id="weather-updated">Checking live conditions…</time>
+</div>
+</div>
+
+<section id="map"><div class="wrap">
+<h2>Map &amp; navigator</h2>
+<p class="lead">Tap a pin to learn about a place, or choose a start and destination and we’ll open live directions in Google Maps. The map is an illustrated overview, so distances are approximate.</p>
+<div class="mapgrid">
+<div class="mapbox">
+<svg id="svg" viewBox="0 0 700 350" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Realistic illustrated map of Baguio City">
+<rect x="0" y="0" width="700" height="350" rx="8" fill="#edf1e7"/>
+<defs>
+<linearGradient id="mapShade" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c5d6bb"/><stop offset=".55" stop-color="#e7eddc"/><stop offset="1" stop-color="#b8caad"/></linearGradient>
+<pattern id="pinePattern" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M12 4l-4 7h3l-5 7h12l-5-7h3z" fill="#58785b" opacity=".09"/><rect x="11" y="18" width="2" height="4" fill="#58785b" opacity=".07"/></pattern>
+<filter id="mapShadow"><feDropShadow dx="0" dy="2" stdDeviation="2" flood-color="#50614f" flood-opacity=".16"/></filter>
+</defs>
+<rect x="0" y="0" width="700" height="350" fill="url(#mapShade)" opacity=".42"/>
+<rect x="0" y="0" width="700" height="350" fill="url(#pinePattern)"/>
+<g fill="none" stroke="#91a789" stroke-width="1" opacity=".17">
+<path d="M-20 58C65 18 118 74 171 44S273 2 345 48 468 91 533 47 645 17 724 56"/><path d="M-16 92C60 52 121 108 180 78S285 38 355 82 462 126 540 82 644 52 722 91"/><path d="M-18 284C44 238 112 294 176 264S280 232 347 274 454 312 529 272 640 239 720 280"/><path d="M-20 316C48 268 117 326 187 296S300 266 372 306 472 346 543 305 651 275 722 314"/>
+<path d="M72-15C61 47 96 92 135 128S188 228 155 365"/><path d="M624-15C598 56 631 109 607 159S568 254 602 365"/>
+</g>
+<g fill="#8aa381" opacity=".12"><path d="M0 0h155c-25 42-8 75 28 109S191 175 121 216L0 270z"/><path d="M700 0H553c25 49 17 93-21 125s-15 92 43 133l125 49z"/><ellipse cx="303" cy="318" rx="145" ry="47"/><ellipse cx="145" cy="73" rx="95" ry="48"/></g>
+<g fill="none" stroke="#b0b0a2" stroke-width="13" stroke-linecap="round" opacity=".32" filter="url(#mapShadow)"><path d="M-20 322C92 292 164 269 272 228S408 205 480 239 617 301 724 284"/><path d="M130-20C147 58 203 104 282 145S444 190 468 350"/><path d="M700 112C592 130 510 149 425 178S340 228 287 350"/></g>
+<g fill="none" stroke="#fbfaf4" stroke-width="9" stroke-linecap="round"><path d="M-20 322C92 292 164 269 272 228S408 205 480 239 617 301 724 284"/><path d="M130-20C147 58 203 104 282 145S444 190 468 350"/><path d="M700 112C592 130 510 149 425 178S340 228 287 350"/></g>
+<g fill="none" stroke="#ece8da" stroke-width="4" stroke-linecap="round"><path d="M376 207L404 197 394 179"/><path d="M404 197L577 171 682 149"/><path d="M404 197L543 284"/><path d="M394 179L213 125"/><path d="M376 207L52 227"/><path d="M577 171L516 181"/><path d="M272 228L376 207"/><path d="M282 145L404 197"/><path d="M425 178L394 179"/></g>
+<g fill="none" stroke="#c5ad78" stroke-width="1.5" stroke-dasharray="5 5" opacity=".7"><path d="M245 54C300 74 332 91 394 179"/><path d="M465 37C433 82 459 127 516 181"/><path d="M606 75C582 106 563 138 577 171"/><path d="M95 188C140 203 183 216 213 125"/><path d="M355 306C377 261 390 235 404 197"/></g>
+<ellipse cx="386" cy="214" rx="24" ry="9" fill="#83b1b8" stroke="#f9faf5" stroke-width="3"/>
+<g fill="#52665a" font-family="Inter,sans-serif" font-size="8.5" font-weight="700" opacity=".78"><text x="349" y="324">CAMP JOHN HAY</text><text x="454" y="112">NORTH DRIVE</text><text x="299" y="163">SESSION ROAD</text><text x="213" y="269">BURNHAM PARK</text><text x="548" y="334">BUENOS AIRES</text><text x="32" y="118">ASIN ROAD</text><text x="604" y="137">MINES VIEW</text></g>
+<g stroke="#52665a" fill="none" stroke-width="1.8"><path d="M650 24v28"/><path d="M650 24l-6 10M650 24l6 10"/></g><text x="645" y="18" fill="#52665a" font-family="Inter,sans-serif" font-size="9" font-weight="700">N</text>
+<g fill="#3f704d" opacity=".12"><circle cx="150" cy="60" r="42"/><circle cx="330" cy="70" r="34"/><circle cx="610" cy="60" r="44"/><circle cx="620" cy="290" r="50"/><circle cx="260" cy="300" r="36"/><circle cx="82" cy="155" r="28"/></g>
+<text x="14" y="338" font-size="9" fill="#52665a" font-family="Inter,sans-serif" opacity=".8">Illustrated map · not to scale · N ↑</text>
+<g id="pins"></g>
+</svg>
+</div>
+<aside class="panel" aria-label="Navigator">
+<h3>Navigator</h3>
+<label for="from">From</label>
+<select id="from"></select>
+<label for="to">To</label>
+<select id="to"></select>
+<label for="mode">Travel mode</label>
+<select id="mode"><option value="driving">Driving / taxi</option><option value="walking">Walking</option><option value="transit">Public transit</option><option value="two-wheeler">Motorbike</option></select>
+<button class="btn" id="go" type="button">Get directions in Google Maps</button>
+<div class="info" id="info">Select a pin on the map to see details.</div>
+</aside>
+</div>
+</div></section>
+
+<section id="transport"><div class="wrap">
+<div class="transport-heading">
+  <div><div class="eyebrow">Getting around town</div><h2>Jeepneys &amp; Grab</h2></div>
+  <p class="lead">Find common jeepney service areas or open Grab to request a ride. Check route boards and current availability before you go.</p>
+</div>
+<div class="transport-layout">
+  <div class="jeepney-panel">
+    <div class="transport-subhead">
+      <div><h3>Jeepney route finder</h3><p>Search common routes and boarding-area map listings.</p></div>
+      <label class="sr-only" for="route-search">Search jeepney routes</label>
+      <input id="route-search" class="route-search" type="search" aria-controls="jeepney-routes" aria-describedby="route-notice" placeholder="Search a route or area…">
+    </div>
+    <p class="route-notice" id="route-notice">Baguio jeepney stands are route-specific; this guide is not an official or complete terminal register. Stops and routes can change, so confirm the destination on the jeepney placard and ask locally.</p>
+    <div class="cards route-cards" id="jeepney-routes" aria-live="polite"></div>
+    <p class="route-empty" id="route-empty" role="status" hidden>No matching route areas. Try another search.</p>
+    <a class="all-terminals-link" href="https://www.google.com/maps/search/?api=1&amp;query=jeepney+terminals+in+Baguio+City" target="_blank" rel="noopener noreferrer">Search jeepney terminals across Baguio in Google Maps ↗</a>
+  </div>
+  <aside class="grab-card">
+    <span class="grab-badge">GRAB RIDES</span>
+    <div class="grab-icon" aria-hidden="true">G</div>
+    <h3>Book a Grab ride</h3>
+    <p>Open Grab’s official booking screen to set your pickup and destination. A ride is only confirmed in the Grab app, and driver availability may vary by area and time.</p>
+    <a class="btn grab-button" href="https://grab.onelink.me/2695613898?pid=organic_web&amp;c=organic_web&amp;af_adset=grab_website&amp;af_ad=ph&amp;af_channel=transport&amp;af_sub1=book_ride&amp;is_retargeting=true&amp;af_dp=grab%3A%2F%2Fopen%3FscreenType%3DBOOKING&amp;af_force_deeplink=true&amp;af_web_dp=https%3A%2F%2Fwww.grab.com%2Fph%2Fdownload%2F" target="_blank" rel="noopener noreferrer">Open Grab booking ↗</a>
+    <a class="grab-web-link" href="https://www.grab.com/ph/transport/" target="_blank" rel="noopener noreferrer">About Grab rides in the Philippines</a>
+  </aside>
+</div>
+</div></section>
+
+<section id="places"><div class="wrap">
+<h2>Top places in Baguio</h2>
+<p class="lead">A short list of the places most visitors actually enjoy, grouped so you can plan by interest.</p>
+<div class="chips" id="chips" role="group" aria-label="Filter places"></div>
+<div class="cards" id="cards"></div>
+</div></section>
+
+<section id="culture"><div class="wrap">
+<div class="culture-heading">
+<div><div class="eyebrow">Cordillera heritage</div><h2>Craft, flavour &amp; mountain traditions</h2></div>
+<p class="lead">Discover thoughtful souvenirs made across the Baguio–Cordillera region. Patterns differ among Kalinga, Ifugao, Benguet, Mountain Province, Abra and Apayao communities.</p>
+</div>
+<div class="culture-grid">
+<article class="culture-story">
+<div class="sun-mark" aria-hidden="true"><span></span></div>
+<h3>Buy with respect</h3>
+<p>Choose original works and ask local sellers about the community, materials and maker. Traditional motifs carry meaning, so avoid caricatures and use them respectfully.</p>
+<div class="weave-ribbon" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+</article>
+<div class="product-grid">
+<article class="product-card"><span class="product-emoji" aria-hidden="true">🧺</span><div><span class="tag">Benguet produce</span><h3>Strawberry products</h3><p>Fresh berries, jam, strawberry taho and sweet preserves.</p><small>Best from: Baguio City Market</small></div></article>
+<article class="product-card"><span class="product-emoji" aria-hidden="true">🧶</span><div><span class="tag">Cordillera craft</span><h3>Woven textiles</h3><p>Scarves, bags and table accents in community-inspired designs.</p><small>Best from: Maharlika &amp; Tam-awan</small></div></article>
+<article class="product-card"><span class="product-emoji" aria-hidden="true">☕</span><div><span class="tag">Mountain-grown</span><h3>Local Benguet coffee</h3><p>Fresh beans, medium roasts and single-origin gift packs.</p><small>Best from: cafés &amp; public market</small></div></article>
+<article class="product-card"><span class="product-emoji" aria-hidden="true">🍯</span><div><span class="tag">Classic pasalubong</span><h3>Native sweets</h3><p>Peanut brittle, ube jam, lengua de gato and local delicacies.</p><small>Best from: Session Road &amp; market shops</small></div></article>
+</div>
+</div>
+</div></section>
+
+<section id="itinerary"><div class="wrap">
+<h2>3-day Baguio itinerary</h2>
+<p class="lead">A relaxed plan that groups nearby sights together to limit time in traffic. Each stop links to the map and to Google Maps directions.</p>
+<div class="days" id="days" role="group" aria-label="Choose a day"></div>
+<div class="daytitle"><h3 id="daytitle"></h3><a class="btn alt" id="fullroute" href="#" target="_blank" rel="noopener">Open full day route</a></div>
+<ol class="tl" id="tl"></ol>
+</div></section>
+
+<section id="plan"><div class="wrap">
+<h2>Plan your trip</h2>
+<div class="two">
+<div><h3>Getting there</h3><p>From Metro Manila, buses run from Cubao and Pasay to Baguio in roughly 5–7 hours via NLEX, SCTEX and Kennon Road or the Marcos Highway. Driving is similar. Check road advisories during the rainy season, when landslides can close sections.</p></div>
+<div><h3>Best time to visit</h3><p>November to May is dry and cool. December to February is coldest, and the Panagbenga flower festival in February draws large crowds. June to October is wetter with typhoon risk, but also fewer visitors.</p></div>
+<div><h3>Getting around</h3><p>Central sights are walkable but steep. Taxi rides are affordable for short hops, jeepneys cover fixed routes, and ride-hailing availability varies. Expect heavy traffic on weekends and holidays.</p></div>
+<div><h3>Local tips</h3><p>Bring a light jacket and rain protection. Buy strawberries, peanut brittle and ube jam at the City Market. Book weekend stays well ahead. Carry small cash for markets and parks.</p></div>
+<div><h3>Budget &amp; packing</h3><p>Separate money for fares, entry fees, food and market shopping. A light waterproof jacket, comfortable walking shoes, reusable bottle and power bank are useful for cool, hilly days.</p></div>
+<div><h3>Safety &amp; accessibility</h3><p>Use marked crossings and watch for steep pavements, especially after rain. People with limited mobility should arrange accessible transport and confirm ramps and toilets before visiting.</p></div>
+</div>
+<div class="baguio-donts">
+<div><div class="eyebrow">Travel responsibly</div><h3>Don’ts in Baguio</h3></div>
+<ul>
+<li><b>Don’t litter or feed wildlife.</b> Carry waste out and protect pine forests and parks.</li>
+<li><b>Don’t pick flowers or damage plants.</b> Stay on paths and respect gardens and private property.</li>
+<li><b>Don’t wear sacred or community clothing as costume.</b> Traditional garments and motifs should be worn and displayed respectfully.</li>
+<li><b>Don’t pressure Indigenous communities for staged photos.</b> Always ask permission and respect that refusal is acceptable.</li>
+<li><b>Don’t use a loud voice or block footpaths.</b> Keep shared spaces safe and considerate.</li>
+<li><b>Don’t assume every road or attraction is accessible.</b> Verify opening hours, vehicle restrictions and accessibility before departure.</li>
+</ul>
+</div>
+</div></section>
+
+<section id="faq"><div class="wrap">
+<h2>Frequently asked questions</h2>
+<details><summary>How many days do I need in Baguio?</summary><p>Two to three days covers the main sights comfortably. A day trip is possible but rushed given the travel time.</p></details>
+<details><summary>Is Baguio good for families?</summary><p>Yes. Burnham Park boating, Mines View Park and Wright Park horseback rides are popular with children.</p></details>
+<details><summary>Do I need a jacket in summer?</summary><p>A light layer is wise, especially in the evening, since temperatures are far cooler than the lowlands.</p></details>
+<details><summary>Where does the Google Maps navigator take me?</summary><p>It opens Google Maps in a new tab with your chosen destination and mode. Choose “My location” as the start to use your current position.</p></details>
+</div></section>
+</main>
+
+<footer><div class="wrap">© 2026 The Baguio Guide. Information is for planning purposes; confirm opening hours and fees locally. Map data is illustrative.</div></footer>
+<button class="chat-fab" id="chat-fab" type="button" aria-controls="gemini-chat" aria-expanded="false" aria-label="Open Gemini assistant">✦<span>Ask Gemini</span></button>
+<section class="chat-widget" id="gemini-chat" aria-label="Gemini travel assistant" hidden>
+  <header class="chat-header" id="chat-header">
+    <div><span class="chat-status"></span><b>Gemini Baguio Assistant</b></div>
+    <div class="chat-actions">
+      <button type="button" id="chat-settings" title="Change Gemini API key" aria-label="Change Gemini API key">⚙</button>
+      <button type="button" id="chat-minimize" title="Minimize chat" aria-label="Minimize chat">−</button>
+      <button type="button" id="chat-close" title="Close chat" aria-label="Close chat">×</button>
+    </div>
+  </header>
+  <div class="chat-messages" id="chat-messages" aria-live="polite">
+    <div class="chat-message bot">Hi! Ask me about Baguio places, weather, food, or trip planning.</div>
+  </div>
+  <form class="chat-form" id="chat-form">
+    <label class="sr-only" for="chat-input">Message Gemini</label>
+    <input id="chat-input" type="text" autocomplete="off" placeholder="Ask about Baguio…" required>
+    <button type="submit" aria-label="Send message">➤</button>
+  </form>
+</section>
+<div class="auth-overlay" id="auth-overlay" hidden>
+  <section class="auth-dialog" role="dialog" aria-modal="true" aria-labelledby="auth-title">
+    <button class="auth-close" id="auth-close" type="button" aria-label="Close sign in">×</button>
+    <aside class="auth-welcome">
+      <a class="auth-brand" href="#top">The Baguio <span>Guide</span></a>
+      <div class="auth-welcome-copy">
+        <span class="auth-kicker">YOUR NEXT HIGHLAND GETAWAY</span>
+        <h2>Make room for mountain moments.</h2>
+        <p>Sign in to keep your Baguio trip plans close at hand.</p>
+      </div>
+      <span class="auth-landscape" aria-hidden="true">⌁</span>
+    </aside>
+    <div class="auth-content">
+      <div class="auth-heading">
+        <span class="auth-mobile-brand">The Baguio <span>Guide</span></span>
+        <h2 id="auth-title">Welcome back</h2>
+        <p id="auth-subtitle">Log in to continue planning your visit.</p>
+      </div>
+      <div class="auth-tabs" id="auth-tabs" role="tablist" aria-label="Account options">
+        <button id="login-tab" type="button" role="tab" aria-selected="true">Log in</button>
+        <button id="signup-tab" type="button" role="tab" aria-selected="false">Sign up</button>
+      </div>
+      <div class="auth-providers" id="auth-providers">
+        <button class="provider-button" type="button" data-provider="google"><span class="google-mark" aria-hidden="true">G</span>Continue with Google / Gmail</button>
+        <button class="provider-button" type="button" data-provider="facebook"><span class="facebook-mark" aria-hidden="true">f</span>Continue with Facebook</button>
+        <button class="provider-button" type="button" data-provider="sms"><span class="sms-mark" aria-hidden="true"></span>Continue with SMS</button>
+      </div>
+      <div class="auth-divider"><span>or continue with email</span></div>
+      <form class="auth-form" id="auth-form" novalidate>
+        <div class="auth-field" id="auth-name-wrap" hidden>
+          <label for="auth-name">Full name</label>
+          <input id="auth-name" name="name" type="text" autocomplete="name" placeholder="Your name">
+        </div>
+        <div class="auth-field">
+          <label for="auth-email">Email address</label>
+          <input id="auth-email" name="email" type="email" autocomplete="email" placeholder="you@example.com">
+        </div>
+        <div class="auth-field">
+          <label for="auth-password">Password</label>
+          <input id="auth-password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password">
+        </div>
+        <label class="auth-terms" id="auth-terms-wrap" hidden><input id="auth-terms" type="checkbox"> <span>I agree to the Terms and Privacy Policy.</span></label>
+        <p class="auth-message" id="auth-message" role="alert" aria-live="polite"></p>
+        <button class="btn auth-submit" id="auth-submit" type="submit">Log in</button>
+      </form>
+      <div class="auth-sms" id="auth-sms" hidden>
+        <div class="auth-field">
+          <label for="auth-phone">Mobile number</label>
+          <div class="phone-input"><span>+63</span><input id="auth-phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="917 123 4567"></div>
+        </div>
+        <p class="auth-message" id="sms-message" role="status" aria-live="polite">SMS verification needs to be connected before you can sign in.</p>
+        <button class="btn auth-submit" id="sms-continue" type="button">Continue with SMS</button>
+        <button class="auth-back" id="sms-back" type="button">← Back to sign in options</button>
+      </div>
+      <p class="auth-switch" id="auth-switch">New to The Baguio Guide? <button type="button" data-auth-mode="signup">Create an account</button></p>
+      <p class="auth-privacy">Your details are only used to manage your account.</p>
+    </div>
+  </section>
+</div>
+</body>
+</html>
