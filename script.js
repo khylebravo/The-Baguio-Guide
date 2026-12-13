@@ -274,6 +274,106 @@ $("route-search").addEventListener("input", (event) => {
 });
 renderJeepneyRoutes("");
 
+function renderEditorialNews() {
+  const newsList = $("news-list");
+  const newsCount = $("news-count");
+  const newsDate = $("news-today");
+  newsDate.textContent = new Intl.DateTimeFormat("en-PH", {
+    weekday: "long",
+    year: "numeric",
+    month: "long",
+    day: "numeric"
+  }).format(new Date());
+
+  let updates;
+  try {
+    updates = JSON.parse($("editorial-news-data").textContent);
+  } catch (error) {
+    newsCount.textContent = "FEED ERROR";
+    newsList.textContent = "The admin news feed could not be read. Please check its JSON format.";
+    console.error("Could not parse editorial news data.", error);
+    return;
+  }
+
+  if (!Array.isArray(updates)) {
+    newsCount.textContent = "FEED ERROR";
+    newsList.textContent = "The admin news feed must be a JSON list.";
+    console.error("Editorial news data must be an array.");
+    return;
+  }
+
+  const validUpdates = updates.filter((update) => {
+    if (!update || typeof update !== "object") {
+      console.error("Skipped an editorial update that is not an object.");
+      return false;
+    }
+
+    let url;
+    try {
+      url = new URL(update.url, window.location.href);
+    } catch (error) {
+      console.error("Skipped an editorial update with an invalid URL.", error);
+      return false;
+    }
+
+    const valid = typeof update.title === "string"
+      && typeof update.summary === "string"
+      && typeof update.category === "string"
+      && typeof update.date === "string"
+      && !Number.isNaN(Date.parse(update.date))
+      && typeof update.url === "string"
+      && url.protocol === "https:";
+    if (!valid) console.error("Skipped an editorial update with missing fields or a non-HTTPS link.");
+    return valid;
+  }).sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
+
+  newsCount.textContent = `${validUpdates.length} ${validUpdates.length === 1 ? "UPDATE" : "UPDATES"}`;
+  newsList.replaceChildren();
+
+  if (!validUpdates.length) {
+    const empty = document.createElement("p");
+    empty.className = "news-empty";
+    empty.textContent = updates.length
+      ? "No valid updates to display yet. Check the admin news entries."
+      : "No admin updates have been posted yet. Check the live headline and official city links.";
+    newsList.appendChild(empty);
+    return;
+  }
+
+  validUpdates.forEach((update, index) => {
+    const article = document.createElement("article");
+    article.className = `news-story${index === 0 ? " news-story-featured" : ""}`;
+    const meta = document.createElement("div");
+    meta.className = "news-story-meta";
+    const category = document.createElement("span");
+    category.textContent = update.category;
+    const time = document.createElement("time");
+    const published = new Date(update.date);
+    time.dateTime = published.toISOString();
+    time.textContent = new Intl.DateTimeFormat("en-PH", {
+      year: "numeric",
+      month: "short",
+      day: "numeric"
+    }).format(published);
+    meta.append(category, time);
+
+    const heading = document.createElement("h3");
+    const link = document.createElement("a");
+    link.href = update.url;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    link.textContent = update.title;
+    heading.appendChild(link);
+
+    const summary = document.createElement("p");
+    summary.textContent = update.summary;
+    article.append(meta, heading, summary);
+    newsList.appendChild(article);
+  });
+}
+
+renderEditorialNews();
+
 const weatherUrl = "https://api.open-meteo.com/v1/forecast?latitude=16.4023&longitude=120.5960&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m&timezone=Asia%2FManila";
 
 function describeWeather(code) {
