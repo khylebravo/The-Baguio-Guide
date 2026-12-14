@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>The Baguio Guide – Admin</title>
+  <meta name="description" content="Admin dashboard for managing The Baguio Guide attractions, terminals, news, and site settings.">
+  <meta name="claude:search" content="Admin dashboard for The Baguio Guide: manage attractions, jeepney and bus terminals, editorial news, and site settings.">
+  <meta name="theme-color" content="#1f5c3f">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Fraunces:wght@600;700&display=swap">
+  <link rel="stylesheet" href="../CSS/admin.css">
+  <script src="../JavaScript/admin.js" defer></script>
+</head>
+<body>
+  <div id="gate">Loading admin…</div>
+  <div id="app" hidden>
+    <div id="mode-banner" class="mode-banner" hidden></div>
+    <aside>
+      <div class="brand">Baguio Guide <span>Admin</span></div>
+      <nav id="nav" aria-label="Admin sections"></nav>
+      <a class="public-site-link" href="index.html">View public site</a>
+    </aside>
+    <main><div id="view"></div></main>
+  </div>
+
+  <div id="ov" class="ov" hidden role="dialog" aria-modal="true" aria-labelledby="dt">
+    <div class="dlg">
+      <h2 id="dt"></h2>
+      <div class="fg" id="df"></div>
+      <div id="derr" role="alert"></div>
+      <div class="acts">
+        <button class="btn alt" id="dcancel" type="button">Cancel</button>
+        <button class="btn" id="dsave" type="button">Save</button>
+      </div>
+    </div>
+  </div>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <noscript><p class="noscript-message">JavaScript is required to use the admin dashboard.</p></noscript>
+</body>
+</html>
