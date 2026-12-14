@@ -1,13 +1,116 @@
 const places = [
-  {id:"burnham",n:"Burnham Park",c:"Nature",x:376,y:207,lx:-8,a:"end",q:"Burnham Park, Baguio",d:"The city’s central park, with a small lake for pedal boats, bike rentals and open lawns.",t:"Free entry"},
-  {id:"session",n:"Session Road",c:"Food & Markets",x:404,y:200,lx:10,a:"start",q:"Session Road, Baguio",d:"Baguio’s main street for cafés, bookshops, bakeries and people-watching.",t:"Best in the evening"},
-  {id:"market",n:"City Market",c:"Food & Markets",x:394,y:179,lx:10,a:"start",q:"Baguio City Market",d:"Fresh strawberries, vegetables, local coffee, woven goods and pasalubong.",t:"Go early"},
-  {id:"botanical",n:"Botanical Garden",c:"Nature",x:516,y:181,lx:0,a:"middle",ly:-14,q:"Baguio Botanical Garden",d:"Landscaped gardens with Igorot village replicas and shaded paths.",t:"1–2 hours"},
-  {id:"wright",n:"Wright Park & The Mansion",c:"Views",x:577,y:171,lx:0,a:"middle",ly:-14,q:"Wright Park, Baguio",d:"Famous for its pony rides and reflecting pool, facing the presidential summer residence.",t:"Photo stop"},
-  {id:"mines",n:"Mines View Park",c:"Views",x:682,y:149,lx:-12,a:"end",q:"Mines View Park, Baguio",d:"A lookout over the Itogon mountains with souvenir stalls and local snacks.",t:"Sunset views"},
-  {id:"johnhay",n:"Camp John Hay",c:"Nature",x:543,y:284,lx:0,a:"middle",ly:22,q:"Camp John Hay, Baguio",d:"Pine forest trails, the Cemetery of Negativism and upscale dining.",t:"Half day"},
-  {id:"tamawan",n:"Tam-awan Village",c:"Culture",x:213,y:125,lx:10,a:"start",q:"Tam-awan Village, Baguio",d:"A reconstructed Cordillera village with huts, art studios and a gallery.",t:"1–2 hours"},
-  {id:"bencab",n:"BenCab Museum",c:"Culture",x:52,y:227,lx:10,a:"start",ly:-12,q:"BenCab Museum, Asin Road, Baguio",d:"Contemporary Filipino art and Cordillera artifacts in a hillside setting, with a garden café.",t:"2 hours"}
+  {
+    id: "burnham",
+    n: "Burnham Park",
+    c: "Nature",
+    x: 376,
+    y: 207,
+    lx: -8,
+    a: "end",
+    q: "Burnham Park, Baguio",
+    d: "The city’s central park, with a small lake for pedal boats, bike rentals and open lawns.",
+    t: "Free entry",
+  },
+  {
+    id: "session",
+    n: "Session Road",
+    c: "Food & Markets",
+    x: 404,
+    y: 200,
+    lx: 10,
+    a: "start",
+    q: "Session Road, Baguio",
+    d: "Baguio’s main street for cafés, bookshops, bakeries and people-watching.",
+    t: "Best in the evening",
+  },
+  {
+    id: "market",
+    n: "City Market",
+    c: "Food & Markets",
+    x: 394,
+    y: 179,
+    lx: 10,
+    a: "start",
+    q: "Baguio City Market",
+    d: "Fresh strawberries, vegetables, local coffee, woven goods and pasalubong.",
+    t: "Go early",
+  },
+  {
+    id: "botanical",
+    n: "Botanical Garden",
+    c: "Nature",
+    x: 516,
+    y: 181,
+    lx: 0,
+    a: "middle",
+    ly: -14,
+    q: "Baguio Botanical Garden",
+    d: "Landscaped gardens with Igorot village replicas and shaded paths.",
+    t: "1–2 hours",
+  },
+  {
+    id: "wright",
+    n: "Wright Park & The Mansion",
+    c: "Views",
+    x: 577,
+    y: 171,
+    lx: 0,
+    a: "middle",
+    ly: -14,
+    q: "Wright Park, Baguio",
+    d: "Famous for its pony rides and reflecting pool, facing the presidential summer residence.",
+    t: "Photo stop",
+  },
+  {
+    id: "mines",
+    n: "Mines View Park",
+    c: "Views",
+    x: 682,
+    y: 149,
+    lx: -12,
+    a: "end",
+    q: "Mines View Park, Baguio",
+    d: "A lookout over the Itogon mountains with souvenir stalls and local snacks.",
+    t: "Sunset views",
+  },
+  {
+    id: "johnhay",
+    n: "Camp John Hay",
+    c: "Nature",
+    x: 543,
+    y: 284,
+    lx: 0,
+    a: "middle",
+    ly: 22,
+    q: "Camp John Hay, Baguio",
+    d: "Pine forest trails, the Cemetery of Negativism and upscale dining.",
+    t: "Half day",
+  },
+  {
+    id: "tamawan",
+    n: "Tam-awan Village",
+    c: "Culture",
+    x: 213,
+    y: 125,
+    lx: 10,
+    a: "start",
+    q: "Tam-awan Village, Baguio",
+    d: "A reconstructed Cordillera village with huts, art studios and a gallery.",
+    t: "1–2 hours",
+  },
+  {
+    id: "bencab",
+    n: "BenCab Museum",
+    c: "Culture",
+    x: 52,
+    y: 227,
+    lx: 10,
+    a: "start",
+    ly: -12,
+    q: "BenCab Museum, Asin Road, Baguio",
+    d: "Contemporary Filipino art and Cordillera artifacts in a hillside setting, with a garden café.",
+    t: "2 hours",
+  },
 ];
 
 const googleMapsDirections = "https://www.google.com/maps/dir/?api=1";
@@ -47,7 +150,8 @@ function pickPlace(id) {
   document.querySelectorAll(".mk").forEach((marker) => {
     marker.classList.toggle("on", marker.dataset.id === id);
   });
-  $("info").innerHTML = `<b>${place.n}</b><br>${place.d}<br><em>${place.c} · ${place.t}</em>`;
+  $("info").innerHTML =
+    `<b>${place.n}</b><br>${place.d}<br><em>${place.c} · ${place.t}</em>`;
 }
 
 const pins = $("pins");
@@ -162,9 +266,67 @@ function renderPlaces() {
 renderPlaces();
 
 const itinerary = [
-  {title:"Day 1 · City centre",stops:[["8:30 AM","burnham","Start with a morning stroll or pedal boat ride while the park is quiet."],["10:30 AM","market","Sample strawberries and coffee, and shop for pasalubong."],["12:30 PM","session","Lunch at a café or bakery along Baguio’s main street."],["3:00 PM","botanical","An easy, shaded walk through the gardens and village replicas."]]},
-  {title:"Day 2 · Pines & viewpoints",stops:[["9:00 AM","johnhay","Walk the pine trails and have a late brunch."],["1:30 PM","wright","Pony rides, the reflecting pool and a photo of The Mansion gates."],["4:30 PM","mines","Catch the afternoon light over the mountains and try local snacks."]]},
-  {title:"Day 3 · Art & culture",stops:[["9:30 AM","tamawan","Explore the village huts, art studios and gallery."],["11:30 AM","bencab","See the museum collections, then lunch at the garden café."],["3:30 PM","session","A last walk for souvenirs and snacks before heading home."]]}
+  {
+    title: "Day 1 · City centre",
+    stops: [
+      [
+        "8:30 AM",
+        "burnham",
+        "Start with a morning stroll or pedal boat ride while the park is quiet.",
+      ],
+      [
+        "10:30 AM",
+        "market",
+        "Sample strawberries and coffee, and shop for pasalubong.",
+      ],
+      [
+        "12:30 PM",
+        "session",
+        "Lunch at a café or bakery along Baguio’s main street.",
+      ],
+      [
+        "3:00 PM",
+        "botanical",
+        "An easy, shaded walk through the gardens and village replicas.",
+      ],
+    ],
+  },
+  {
+    title: "Day 2 · Pines & viewpoints",
+    stops: [
+      ["9:00 AM", "johnhay", "Walk the pine trails and have a late brunch."],
+      [
+        "1:30 PM",
+        "wright",
+        "Pony rides, the reflecting pool and a photo of The Mansion gates.",
+      ],
+      [
+        "4:30 PM",
+        "mines",
+        "Catch the afternoon light over the mountains and try local snacks.",
+      ],
+    ],
+  },
+  {
+    title: "Day 3 · Art & culture",
+    stops: [
+      [
+        "9:30 AM",
+        "tamawan",
+        "Explore the village huts, art studios and gallery.",
+      ],
+      [
+        "11:30 AM",
+        "bencab",
+        "See the museum collections, then lunch at the garden café.",
+      ],
+      [
+        "3:30 PM",
+        "session",
+        "A last walk for souvenirs and snacks before heading home.",
+      ],
+    ],
+  },
 ];
 let selectedDay = 0;
 
@@ -188,7 +350,10 @@ function renderItinerary() {
   $("daytitle").textContent = day.title;
   const ids = day.stops.map((stop) => stop[1]);
   let routeUrl = `${googleMapsDirections}&origin=${encodeURIComponent(findPlace(ids[0]).q)}&destination=${encodeURIComponent(findPlace(ids[ids.length - 1]).q)}`;
-  const waypoints = ids.slice(1, -1).map((id) => findPlace(id).q).join("|");
+  const waypoints = ids
+    .slice(1, -1)
+    .map((id) => findPlace(id).q)
+    .join("|");
   if (waypoints) routeUrl += `&waypoints=${encodeURIComponent(waypoints)}`;
   $("fullroute").href = `${routeUrl}&travelmode=driving`;
 
@@ -227,20 +392,48 @@ function renderItinerary() {
 renderItinerary();
 
 const jeepneyRouteAreas = [
-  {destination:"Aurora Hill & Trancoville",area:"North Baguio",query:"Baguio jeepney terminal Aurora Hill Trancoville"},
-  {destination:"Bakakeng & San Carlos Heights",area:"South Baguio",query:"Baguio jeepney terminal Bakakeng San Carlos Heights"},
-  {destination:"Camp 7, Loakan & PMA",area:"Southwest Baguio",query:"Baguio jeepney terminal Camp 7 Loakan PMA"},
-  {destination:"Irisan & Asin Road",area:"West Baguio",query:"Baguio jeepney terminal Irisan Asin Road"},
-  {destination:"La Trinidad & Pico",area:"North of the city",query:"Baguio jeepney terminal La Trinidad Pico"},
-  {destination:"Mines View & Pacdal",area:"East Baguio",query:"Baguio jeepney terminal Mines View Pacdal"},
-  {destination:"Guisad & Long-long",area:"North Baguio",query:"Baguio jeepney terminal Guisad Long-long"}
+  {
+    destination: "Aurora Hill & Trancoville",
+    area: "North Baguio",
+    query: "Baguio jeepney terminal Aurora Hill Trancoville",
+  },
+  {
+    destination: "Bakakeng & San Carlos Heights",
+    area: "South Baguio",
+    query: "Baguio jeepney terminal Bakakeng San Carlos Heights",
+  },
+  {
+    destination: "Camp 7, Loakan & PMA",
+    area: "Southwest Baguio",
+    query: "Baguio jeepney terminal Camp 7 Loakan PMA",
+  },
+  {
+    destination: "Irisan & Asin Road",
+    area: "West Baguio",
+    query: "Baguio jeepney terminal Irisan Asin Road",
+  },
+  {
+    destination: "La Trinidad & Pico",
+    area: "North of the city",
+    query: "Baguio jeepney terminal La Trinidad Pico",
+  },
+  {
+    destination: "Mines View & Pacdal",
+    area: "East Baguio",
+    query: "Baguio jeepney terminal Mines View Pacdal",
+  },
+  {
+    destination: "Guisad & Long-long",
+    area: "North Baguio",
+    query: "Baguio jeepney terminal Guisad Long-long",
+  },
 ];
 
 function renderJeepneyRoutes(searchText) {
   const routeList = $("jeepney-routes");
   const search = searchText.trim().toLowerCase();
   const matches = jeepneyRouteAreas.filter((route) =>
-    `${route.destination} ${route.area}`.toLowerCase().includes(search)
+    `${route.destination} ${route.area}`.toLowerCase().includes(search),
   );
   routeList.replaceChildren();
 
@@ -253,7 +446,8 @@ function renderJeepneyRoutes(searchText) {
     const heading = document.createElement("h3");
     heading.textContent = route.destination;
     const description = document.createElement("p");
-    description.textContent = "Check the jeepney destination board and confirm the boarding point locally.";
+    description.textContent =
+      "Check the jeepney destination board and confirm the boarding point locally.";
     const row = document.createElement("div");
     row.className = "row";
     const mapLink = document.createElement("a");
@@ -282,7 +476,7 @@ function renderEditorialNews() {
     weekday: "long",
     year: "numeric",
     month: "long",
-    day: "numeric"
+    day: "numeric",
   }).format(new Date());
 
   let updates;
@@ -290,7 +484,8 @@ function renderEditorialNews() {
     updates = JSON.parse($("editorial-news-data").textContent);
   } catch (error) {
     newsCount.textContent = "FEED ERROR";
-    newsList.textContent = "The admin news feed could not be read. Please check its JSON format.";
+    newsList.textContent =
+      "The admin news feed could not be read. Please check its JSON format.";
     console.error("Could not parse editorial news data.", error);
     return;
   }
@@ -302,30 +497,39 @@ function renderEditorialNews() {
     return;
   }
 
-  const validUpdates = updates.filter((update) => {
-    if (!update || typeof update !== "object") {
-      console.error("Skipped an editorial update that is not an object.");
-      return false;
-    }
+  const validUpdates = updates
+    .filter((update) => {
+      if (!update || typeof update !== "object") {
+        console.error("Skipped an editorial update that is not an object.");
+        return false;
+      }
 
-    let url;
-    try {
-      url = new URL(update.url, window.location.href);
-    } catch (error) {
-      console.error("Skipped an editorial update with an invalid URL.", error);
-      return false;
-    }
+      let url;
+      try {
+        url = new URL(update.url, window.location.href);
+      } catch (error) {
+        console.error(
+          "Skipped an editorial update with an invalid URL.",
+          error,
+        );
+        return false;
+      }
 
-    const valid = typeof update.title === "string"
-      && typeof update.summary === "string"
-      && typeof update.category === "string"
-      && typeof update.date === "string"
-      && !Number.isNaN(Date.parse(update.date))
-      && typeof update.url === "string"
-      && url.protocol === "https:";
-    if (!valid) console.error("Skipped an editorial update with missing fields or a non-HTTPS link.");
-    return valid;
-  }).sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
+      const valid =
+        typeof update.title === "string" &&
+        typeof update.summary === "string" &&
+        typeof update.category === "string" &&
+        typeof update.date === "string" &&
+        !Number.isNaN(Date.parse(update.date)) &&
+        typeof update.url === "string" &&
+        url.protocol === "https:";
+      if (!valid)
+        console.error(
+          "Skipped an editorial update with missing fields or a non-HTTPS link.",
+        );
+      return valid;
+    })
+    .sort((a, b) => Date.parse(b.date) - Date.parse(a.date));
 
   newsCount.textContent = `${validUpdates.length} ${validUpdates.length === 1 ? "UPDATE" : "UPDATES"}`;
   newsList.replaceChildren();
@@ -353,7 +557,7 @@ function renderEditorialNews() {
     time.textContent = new Intl.DateTimeFormat("en-PH", {
       year: "numeric",
       month: "short",
-      day: "numeric"
+      day: "numeric",
     }).format(published);
     meta.append(category, time);
 
@@ -374,7 +578,8 @@ function renderEditorialNews() {
 
 renderEditorialNews();
 
-const weatherUrl = "https://api.open-meteo.com/v1/forecast?latitude=16.4023&longitude=120.5960&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m&timezone=Asia%2FManila";
+const weatherUrl =
+  "https://api.open-meteo.com/v1/forecast?latitude=16.4023&longitude=120.5960&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m&timezone=Asia%2FManila";
 
 function describeWeather(code) {
   if (code === 0) return ["Clear sky", "☀️"];
@@ -402,12 +607,16 @@ async function loadBaguioWeather() {
     $("weather-temp").textContent = `${Math.round(current.temperature_2m)} °C`;
     $("weather-condition").textContent = condition;
     $("weather-icon").textContent = icon;
-    $("weather-feels").textContent = `${Math.round(current.apparent_temperature)} °C`;
-    $("weather-humidity").textContent = `${Math.round(current.relative_humidity_2m)}%`;
-    $("weather-wind").textContent = `${Math.round(current.wind_speed_10m)} km/h`;
+    $("weather-feels").textContent =
+      `${Math.round(current.apparent_temperature)} °C`;
+    $("weather-humidity").textContent =
+      `${Math.round(current.relative_humidity_2m)}%`;
+    $("weather-wind").textContent =
+      `${Math.round(current.wind_speed_10m)} km/h`;
 
     const updated = new Date(current.time);
-    $("weather-updated").textContent = `Updated ${updated.toLocaleTimeString("en-PH", {hour:"numeric", minute:"2-digit"})} · Manila time`;
+    $("weather-updated").textContent =
+      `Updated ${updated.toLocaleTimeString("en-PH", { hour: "numeric", minute: "2-digit" })} · Manila time`;
   } catch (error) {
     $("weather-temp").textContent = "Unavailable";
     $("weather-condition").textContent = "Could not load live weather";
@@ -428,7 +637,9 @@ const chatInput = $("chat-input");
 const chatHistory = [];
 
 function setChatKey() {
-  const key = window.prompt("Enter your Gemini API key. It is kept only for this browser tab session:");
+  const key = window.prompt(
+    "Enter your Gemini API key. It is kept only for this browser tab session:",
+  );
   if (key && key.trim()) {
     sessionStorage.setItem("gemini_api_key", key.trim());
     return true;
@@ -473,7 +684,10 @@ async function askGemini(promptText) {
   let apiKey = getChatKey();
   if (!apiKey) {
     if (!setChatKey()) {
-      appendChatMessage("A Gemini API key is required. Use the settings button to add it.", "bot");
+      appendChatMessage(
+        "A Gemini API key is required. Use the settings button to add it.",
+        "bot",
+      );
       return;
     }
     apiKey = getChatKey();
@@ -484,33 +698,43 @@ async function askGemini(promptText) {
     $("weather-temp").textContent,
     $("weather-condition").textContent,
     $("weather-humidity").textContent,
-    $("weather-wind").textContent
+    $("weather-wind").textContent,
   ].join(" · ");
   const systemInstruction = `You are a helpful travel assistant for Baguio City, Philippines only. Focus answers on Baguio attractions, food, transport, itinerary, weather, culture, and practical planning. If asked about places outside Baguio, briefly redirect to Baguio unless the question is needed for travel from Manila. Live weather context from this website: ${weatherContext}.`;
 
-  chatHistory.push({role:"user", parts:[{text:promptText}]});
+  chatHistory.push({ role: "user", parts: [{ text: promptText }] });
   try {
-    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
-      method:"POST",
-      headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({
-        system_instruction:{parts:[{text:systemInstruction}]},
-        contents:chatHistory,
-        generationConfig:{temperature:.7, maxOutputTokens:700}
-      })
-    });
+    const response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          system_instruction: { parts: [{ text: systemInstruction }] },
+          contents: chatHistory,
+          generationConfig: { temperature: 0.7, maxOutputTokens: 700 },
+        }),
+      },
+    );
     const data = await response.json();
-    if (!response.ok) throw new Error(data.error?.message || "Gemini request failed");
-    const reply = data.candidates?.[0]?.content?.parts?.map((part) => part.text || "").join(" ").trim();
+    if (!response.ok)
+      throw new Error(data.error?.message || "Gemini request failed");
+    const reply = data.candidates?.[0]?.content?.parts
+      ?.map((part) => part.text || "")
+      .join(" ")
+      .trim();
     if (!reply) throw new Error("Gemini returned no answer");
 
     loading.remove();
     appendChatMessage(reply, "bot");
-    chatHistory.push({role:"model", parts:[{text:reply}]});
+    chatHistory.push({ role: "model", parts: [{ text: reply }] });
   } catch (error) {
     loading.remove();
     chatHistory.pop();
-    appendChatMessage(`Sorry, I couldn’t connect to Gemini. ${error.message}`, "bot");
+    appendChatMessage(
+      `Sorry, I couldn’t connect to Gemini. ${error.message}`,
+      "bot",
+    );
   }
 }
 
@@ -522,7 +746,9 @@ chatForm.addEventListener("submit", (event) => {
   chatInput.value = "";
   const submitButton = chatForm.querySelector("button[type='submit']");
   submitButton.disabled = true;
-  askGemini(text).finally(() => { submitButton.disabled = false; });
+  askGemini(text).finally(() => {
+    submitButton.disabled = false;
+  });
 });
 
 let dragOffsetX = 0;
@@ -553,7 +779,8 @@ chatHeader.addEventListener("pointermove", (event) => {
 
 chatHeader.addEventListener("pointerup", (event) => {
   dragging = false;
-  if (chatHeader.hasPointerCapture(event.pointerId)) chatHeader.releasePointerCapture(event.pointerId);
+  if (chatHeader.hasPointerCapture(event.pointerId))
+    chatHeader.releasePointerCapture(event.pointerId);
 });
 
 const authOverlay = $("auth-overlay");
@@ -576,8 +803,12 @@ function setAuthMode(mode) {
   $("signup-tab").setAttribute("aria-selected", String(isSignup));
   $("auth-name-wrap").hidden = !isSignup;
   $("auth-terms-wrap").hidden = !isSignup;
-  $("auth-password").autocomplete = isSignup ? "new-password" : "current-password";
-  $("auth-title").textContent = isSignup ? "Create your account" : "Welcome back";
+  $("auth-password").autocomplete = isSignup
+    ? "new-password"
+    : "current-password";
+  $("auth-title").textContent = isSignup
+    ? "Create your account"
+    : "Welcome back";
   $("auth-subtitle").textContent = isSignup
     ? "Join us and start planning your Baguio trip."
     : "Log in to continue planning your visit.";
@@ -598,7 +829,8 @@ function showSmsOptions(show) {
   authForm.hidden = show;
   authSwitch.hidden = show;
   if (show) {
-    $("sms-message").textContent = "SMS verification needs to be connected before you can sign in.";
+    $("sms-message").textContent =
+      "SMS verification needs to be connected before you can sign in.";
     $("auth-phone").focus();
   }
 }
@@ -614,7 +846,8 @@ function openAuth(mode) {
 function closeAuth() {
   authOverlay.hidden = true;
   showSmsOptions(false);
-  if (authReturnFocus && typeof authReturnFocus.focus === "function") authReturnFocus.focus();
+  if (authReturnFocus && typeof authReturnFocus.focus === "function")
+    authReturnFocus.focus();
 }
 
 $("open-login").addEventListener("click", () => openAuth("login"));
@@ -624,7 +857,8 @@ $("login-tab").addEventListener("click", () => setAuthMode("login"));
 $("signup-tab").addEventListener("click", () => setAuthMode("signup"));
 $("sms-back").addEventListener("click", () => showSmsOptions(false));
 $("sms-continue").addEventListener("click", () => {
-  $("sms-message").textContent = "SMS sign-in is unavailable until an SMS verification service is connected.";
+  $("sms-message").textContent =
+    "SMS sign-in is unavailable until an SMS verification service is connected.";
 });
 
 authSwitch.addEventListener("click", (event) => {
@@ -646,8 +880,11 @@ document.querySelectorAll(".provider-button").forEach((button) => {
       showSmsOptions(true);
       return;
     }
-    const provider = button.dataset.provider === "google" ? "Google / Gmail" : "Facebook";
-    setAuthMessage(`${provider} sign-in needs to be connected to an authentication provider.`);
+    const provider =
+      button.dataset.provider === "google" ? "Google / Gmail" : "Facebook";
+    setAuthMessage(
+      `${provider} sign-in needs to be connected to an authentication provider.`,
+    );
   });
 });
 
@@ -669,7 +906,11 @@ authForm.addEventListener("submit", (event) => {
     return;
   }
   if (!password || (isSignup && password.length < 8)) {
-    setAuthMessage(isSignup ? "Use a password with at least 8 characters." : "Please enter your password.");
+    setAuthMessage(
+      isSignup
+        ? "Use a password with at least 8 characters."
+        : "Please enter your password.",
+    );
     $("auth-password").focus();
     return;
   }
@@ -679,5 +920,7 @@ authForm.addEventListener("submit", (event) => {
     return;
   }
 
-  setAuthMessage("Email sign-in is not connected yet. Connect an account service to enable it.");
+  setAuthMessage(
+    "Email sign-in is not connected yet. Connect an account service to enable it.",
+  );
 });
