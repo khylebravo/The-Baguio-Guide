@@ -784,6 +784,7 @@ chatHeader.addEventListener("pointerup", (event) => {
 });
 
 const authOverlay = $("auth-overlay");
+const authDialog = authOverlay.querySelector(".auth-dialog");
 const authForm = $("auth-form");
 const authMessage = $("auth-message");
 const authSms = $("auth-sms");
@@ -799,6 +800,13 @@ function setAuthMessage(message) {
 function setAuthMode(mode) {
   authMode = mode;
   const isSignup = mode === "signup";
+  if (isSignup && !authDialog.classList.contains("is-signup")) {
+    authDialog.style.setProperty(
+      "--auth-login-height",
+      `${authDialog.getBoundingClientRect().height}px`,
+    );
+  }
+  authDialog.classList.toggle("is-signup", isSignup);
   $("login-tab").setAttribute("aria-selected", String(!isSignup));
   $("signup-tab").setAttribute("aria-selected", String(isSignup));
   $("auth-name-wrap").hidden = !isSignup;
@@ -838,8 +846,9 @@ function showSmsOptions(show) {
 function openAuth(mode) {
   authReturnFocus = document.activeElement;
   showSmsOptions(false);
-  setAuthMode(mode);
   authOverlay.hidden = false;
+  if (mode === "signup") setAuthMode("login");
+  setAuthMode(mode);
   $("auth-email").focus();
 }
 

@@ -1108,6 +1108,25 @@ footer {
   color: var(--ink);
   box-shadow: 0 28px 90px rgba(0, 0, 0, 0.32);
 }
+.auth-dialog.is-signup {
+  height: min(var(--auth-login-height), calc(100vh - 48px));
+  min-height: 0;
+  grid-template-rows: minmax(0, 1fr);
+}
+.auth-dialog.is-signup .auth-welcome {
+  min-height: 0;
+}
+.auth-dialog.is-signup .auth-content {
+  align-self: stretch;
+  height: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.auth-dialog.is-signup .auth-content::-webkit-scrollbar {
+  display: none;
+}
 .auth-close {
   position: absolute;
   z-index: 2;
@@ -1152,6 +1171,13 @@ footer {
 .auth-brand span,
 .auth-mobile-brand span {
   color: #e8b866;
+}
+.auth-welcome-logo {
+  display: block;
+  width: 250px;
+  max-height: 250px;
+  object-fit: contain;
+  margin: 28px 0 0 0;
 }
 .auth-welcome-copy {
   position: relative;
@@ -1459,6 +1485,9 @@ footer {
     min-height: 0;
     margin: auto;
     border-radius: 20px;
+  }
+  .auth-dialog.is-signup {
+    height: min(var(--auth-login-height), calc(100vh - 24px));
   }
   .auth-welcome {
     display: none;
