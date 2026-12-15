@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Admin login – The Baguio Guide</title>
+  <meta name="theme-color" content="#1f5c3f">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Fraunces:wght@600;700&display=swap">
+  <link rel="stylesheet" href="../CSS/admin-login.css">
+  <script src="../JavaScript/admin-login.js" defer></script>
+</head>
+<body class="admin-login-page">
+  <main class="admin-login-shell">
+    <aside class="admin-login-welcome" aria-label="The Baguio Guide admin">
+      <a class="admin-login-brand" href="index.html" aria-label="The Baguio Guide public website">
+        The Baguio <span>Guide</span>
+      </a>
+      <img class="admin-login-logo" src="../Images/logo.png" alt="The Baguio Guide logo">
+      <div class="admin-login-welcome-copy">
+        <span class="admin-login-kicker">ADMIN WORKSPACE</span>
+        <h1>Manage Baguio,<br>beautifully.</h1>
+        <p>Update attractions, travel information, news, and parking locations from one place.</p>
+      </div>
+      <div class="admin-login-landscape" aria-hidden="true">
+        <span class="mountain mountain-one"></span>
+        <span class="mountain mountain-two"></span>
+        <span class="pine-tree pine-one"></span>
+        <span class="pine-tree pine-two"></span>
+        <span class="pine-tree pine-three"></span>
+      </div>
+    </aside>
+
+    <section class="admin-login-panel" aria-labelledby="admin-login-title">
+      <a class="admin-login-mobile-brand" href="index.html">The Baguio <span>Guide</span></a>
+      <div class="admin-login-form-wrap">
+        <div class="admin-login-heading">
+          <span class="admin-login-kicker">WELCOME BACK</span>
+          <h2 id="admin-login-title">Admin log in</h2>
+          <p>Sign in to continue to the dashboard.</p>
+        </div>
+
+        <form id="admin-login-form" novalidate>
+          <div class="admin-login-field">
+            <label for="admin-email">Email address</label>
+            <input id="admin-email" name="email" type="email" autocomplete="username" placeholder="admin@example.com" required>
+          </div>
+          <div class="admin-login-field">
+            <label for="admin-password">Password</label>
+            <div class="admin-password-wrap">
+              <input id="admin-password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" minlength="6" required>
+              <button id="toggle-password" type="button" aria-label="Show password" aria-pressed="false">Show</button>
+            </div>
+          </div>
+          <p id="admin-login-message" class="admin-login-message" role="alert" aria-live="polite"></p>
+          <button class="admin-login-submit" id="admin-login-submit" type="submit">Log in</button>
+        </form>
+
+        <div class="admin-login-demo" id="admin-login-demo">
+          Demo mode: use any valid email and a password of at least 6 characters.
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

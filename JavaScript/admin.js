@@ -857,6 +857,15 @@
       if (fill) fill();
     });
 
+    const logoutButton = $("admin-logout");
+    if (logoutButton) {
+      logoutButton.addEventListener("click", () => {
+        sessionStorage.removeItem("tbg-admin-session");
+        localStorage.removeItem("tbg-admin-session");
+        window.location.replace("admin_login.html");
+      });
+    }
+
     $("gate").hidden = true;
     $("app").hidden = false;
     renderNav();
@@ -866,6 +875,13 @@
   (async function initialize() {
     try {
       if (typeof claude === "undefined" || typeof claude.use !== "function") {
+        const sessionKey = "tbg-admin-session";
+        const hasSession =
+          sessionStorage.getItem(sessionKey) || localStorage.getItem(sessionKey);
+        if (!hasSession) {
+          window.location.replace("admin_login.html");
+          return;
+        }
         database = createLocalDatabase();
         $("mode-banner").textContent =
           "Local demo mode: changes are saved only in this browser.";
