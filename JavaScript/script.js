@@ -355,6 +355,7 @@ const locationStatus = $("location-status");
 const locateMeButton = $("locate-me");
 const findParkingButton = $("find-parking");
 const parkingKey = $("parking-key");
+const parkingNav = $("parking-nav");
 const currentLocationOption = "current-location";
 let currentLocation = null;
 let parkingSearchActive = false;
@@ -643,6 +644,11 @@ toSelect.addEventListener("change", updateMapForSelection);
 $("mode").addEventListener("change", updateMapForSelection);
 locateMeButton.addEventListener("click", pinCurrentLocation);
 findParkingButton.addEventListener("click", findParkingSpaces);
+if (parkingNav) {
+  parkingNav.addEventListener("click", () => {
+    window.setTimeout(findParkingSpaces, 0);
+  });
+}
 
 pickPlace("burnham");
 

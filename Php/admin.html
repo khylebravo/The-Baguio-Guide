@@ -17,11 +17,20 @@
   <div id="app" hidden>
     <div id="mode-banner" class="mode-banner" hidden></div>
     <aside>
-      <div class="brand">Baguio Guide <span>Admin</span></div>
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">BG</span>
+        <span class="brand-copy">The Baguio <strong>Guide</strong><small>Admin panel</small></span>
+      </div>
       <nav id="nav" aria-label="Admin sections"></nav>
-      <a class="public-site-link" href="index.html">View public site</a>
+      <a class="public-site-link" href="index.html"><span aria-hidden="true">↗</span> View public site</a>
     </aside>
-    <main><div id="view"></div></main>
+    <main>
+      <div class="admin-topbar">
+        <span class="admin-topbar-title">The Baguio Guide</span>
+        <span class="admin-status"><i aria-hidden="true"></i> Admin workspace</span>
+      </div>
+      <div id="view"></div>
+    </main>
   </div>
 
   <div id="ov" class="ov" hidden role="dialog" aria-modal="true" aria-labelledby="dt">

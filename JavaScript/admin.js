@@ -61,6 +61,38 @@
         ],
       ],
     },
+    visited: {
+      title: "Visited place",
+      filter: "category",
+      fields: [
+        { key: "name", label: "Place name", required: true, full: true },
+        { key: "date", label: "Visit date", type: "date", required: true },
+        {
+          key: "category",
+          label: "Category",
+          type: "select",
+          options: ["Nature", "Culture", "Views", "Food & Markets", "Transport"],
+        },
+        { key: "rating", label: "Rating (1–5)", type: "number" },
+        { key: "notes", label: "Visit notes", type: "textarea", full: true },
+        {
+          key: "status",
+          label: "Status",
+          type: "select",
+          options: ["Published", "Draft"],
+        },
+      ],
+      columns: [
+        ["Place", (item) => `<b>${esc(item.name)}</b>`],
+        ["Visit date", (item) => esc(item.date)],
+        ["Category", (item) => esc(item.category)],
+        ["Rating", (item) => `${"★".repeat(Math.max(0, Math.min(5, Number(item.rating) || 0)))}`],
+        [
+          "Status",
+          (item) => badge(item.status || "Published", item.status === "Draft" ? "mu" : "ok"),
+        ],
+      ],
+    },
     news: {
       title: "News update",
       filter: "category",
@@ -96,12 +128,50 @@
         ],
       ],
     },
+    parking: {
+      title: "Parking location",
+      filter: "type",
+      fields: [
+        { key: "name", label: "Parking name", required: true, full: true },
+        {
+          key: "type",
+          label: "Parking type",
+          type: "select",
+          options: ["Public", "Private", "Mall", "Hotel", "Terminal"],
+        },
+        { key: "location", label: "Location or address", required: true, full: true },
+        { key: "capacity", label: "Capacity", type: "number" },
+        { key: "fee", label: "Parking fee", full: true },
+        { key: "hours", label: "Operating hours", full: true },
+        { key: "notes", label: "Notes", type: "textarea", full: true },
+        {
+          key: "status",
+          label: "Status",
+          type: "select",
+          options: ["Published", "Draft"],
+        },
+      ],
+      columns: [
+        ["Name", (item) => `<b>${esc(item.name)}</b>`],
+        ["Type", (item) => esc(item.type)],
+        ["Location", (item) => esc(item.location)],
+        ["Capacity", (item) => esc(item.capacity || "—")],
+        [
+          "Status",
+          (item) =>
+            badge(
+              item.status || "Published",
+              item.status === "Draft" ? "mu" : "ok",
+            ),
+        ],
+      ],
+    },
   };
 
   let database = null;
-  let data = { places: [], news: [] };
+  let data = { places: [], visited: [], news: [], parking: [] };
   let settings = { siteName: "The Baguio Guide", email: "" };
-  let freshlyLoaded = { places: false, news: false };
+  let freshlyLoaded = { places: false, visited: false, news: false, parking: false };
   let tab = "dash";
   let fill = null;
   let query = "";
@@ -118,11 +188,13 @@
         const stored = JSON.parse(localStorage.getItem(storageKey));
         return {
           places: Array.isArray(stored?.places) ? stored.places : [],
+          visited: Array.isArray(stored?.visited) ? stored.visited : [],
           news: Array.isArray(stored?.news) ? stored.news : [],
+          parking: Array.isArray(stored?.parking) ? stored.parking : [],
           settings: stored?.settings || {},
         };
       } catch (_error) {
-        return { places: [], news: [], settings: {} };
+        return { places: [], visited: [], news: [], parking: [], settings: {} };
       }
     }
 
@@ -233,7 +305,9 @@
   const tabs = [
     ["dash", "Dashboard"],
     ["places", "Places & terminals"],
+    ["visited", "Visited places"],
     ["news", "News updates"],
+    ["parking", "Parking"],
     ["settings", "Settings"],
   ];
 
@@ -483,9 +557,27 @@
       data.places.filter((place) => place.type === type).length;
     const drafts = data.places.filter((place) => place.status === "Draft");
     const newsDrafts = data.news.filter((item) => item.status === "Draft");
+    const visitedDrafts = data.visited.filter((item) => item.status === "Draft");
+    const parkingDrafts = data.parking.filter((item) => item.status === "Draft");
     const publishedNews = data.news.filter(
       (item) => (item.status || "Published") === "Published",
     );
+    const publishedPlaces = data.places.filter((place) => place.status === "Published");
+    const publishedVisited = data.visited.filter((item) => (item.status || "Published") === "Published");
+    const publishedParking = data.parking.filter((item) => (item.status || "Published") === "Published");
+    const totalDrafts = drafts.length + newsDrafts.length + visitedDrafts.length + parkingDrafts.length;
+    const totalContent = publishedPlaces.length + publishedVisited.length + publishedNews.length + publishedParking.length;
+    const publishedPercent = totalContent + totalDrafts
+      ? Math.round((totalContent / (totalContent + totalDrafts)) * 100)
+      : 0;
+    const placeCategories = ["Nature", "Culture", "Views", "Food & Markets", "Transport"];
+    const categoryCounts = placeCategories.map((category) =>
+      publishedVisited.filter((item) => item.category === category).length,
+    );
+    const maxCategoryCount = Math.max(1, ...categoryCounts);
+    const recentVisited = [...data.visited]
+      .sort((a, b) => String(b.date).localeCompare(String(a.date)))
+      .slice(0, 5);
     const empty = freshlyLoaded.places && data.places.length === 0;
 
     $("dashboard-content").innerHTML =
@@ -493,26 +585,65 @@
         ? '<div class="panel" style="margin-bottom:16px"><b>Your database is empty.</b> <button class="btn sm" id="seed" type="button">Load sample data</button></div>'
         : "") +
       `<div class="stats">
-        <div class="stat"><b>${data.places.filter((p) => p.status === "Published").length}</b><small>Published</small></div>
+        <div class="stat"><b>${publishedPlaces.length}</b><small>Published places</small></div>
         <div class="stat"><b>${drafts.length}</b><small>Drafts</small></div>
         <div class="stat"><b>${countType("Attraction")}</b><small>Attractions</small></div>
-        <div class="stat"><b>${countType("Jeepney terminal")}</b><small>Jeepney terminals</small></div>
-        <div class="stat"><b>${countType("Bus terminal")}</b><small>Bus terminals</small></div>
+        <div class="stat"><b>${publishedVisited.length}</b><small>Visited places</small></div>
         <div class="stat"><b>${publishedNews.length}</b><small>Published news</small></div>
-        <div class="stat"><b>${newsDrafts.length}</b><small>News drafts</small></div>
-      </div>` +
-      `<div class="panel"><h3>Drafts to review</h3>${
-        drafts.length
-          ? `<ul class="l">${drafts
+        <div class="stat"><b>${publishedParking.length}</b><small>Parking locations</small></div>
+      </div>
+      <div class="dashboard-grid">
+        <section class="panel chart-panel">
+          <div class="panel-heading"><div><span class="panel-kicker">Content health</span><h3>Published overview</h3></div><strong>${publishedPercent}%</strong></div>
+          <div class="status-chart-wrap">
+            <div class="status-donut" style="--published:${publishedPercent}; --draft:${100 - publishedPercent}" role="img" aria-label="${publishedPercent}% of content is published"><span>${publishedPercent}%</span></div>
+            <div class="chart-legend">
+              <div><i class="legend-published"></i><span>Published</span><b>${totalContent}</b></div>
+              <div><i class="legend-draft"></i><span>Draft</span><b>${totalDrafts}</b></div>
+            </div>
+          </div>
+        </section>
+        <section class="panel chart-panel">
+          <div class="panel-heading"><div><span class="panel-kicker">Travel log</span><h3>Visited by category</h3></div></div>
+          <div class="bar-chart">
+            ${placeCategories.map((category, index) => `
+              <div class="bar-row">
+                <span>${esc(category)}</span>
+                <div class="bar-track"><i style="width:${(categoryCounts[index] / maxCategoryCount) * 100}%"></i></div>
+                <b>${categoryCounts[index]}</b>
+              </div>`).join("")}
+          </div>
+        </section>
+        <section class="panel chart-panel">
+          <div class="panel-heading"><div><span class="panel-kicker">Draft queue</span><h3>Needs review</h3></div><span class="count-chip">${totalDrafts}</span></div>
+          ${
+            totalDrafts
+              ? `<ul class="l">${[
+                  ...drafts.map((item) => ({ name: item.name, detail: "Place" })),
+                  ...newsDrafts.map((item) => ({ name: item.title, detail: "News" })),
+                  ...visitedDrafts.map((item) => ({ name: item.name, detail: "Visited place" })),
+                  ...parkingDrafts.map((item) => ({ name: item.name, detail: "Parking" })),
+                ].slice(0, 6)
               .map(
-                (place) =>
-                  `<li><span><b>${esc(place.name)}</b></span><span>${esc(
-                    place.type,
+                (item) =>
+                  `<li><span><b>${esc(item.name)}</b></span><span>${esc(
+                    item.detail,
                   )}</span></li>`,
               )
               .join("")}</ul>`
-          : '<div class="empty">No drafts.</div>'
-      }</div>`;
+              : '<div class="empty">No drafts need review.</div>'
+          }
+        </section>
+        <section class="panel chart-panel">
+          <div class="panel-heading"><div><span class="panel-kicker">Recent activity</span><h3>Visited places</h3></div></div>
+          ${
+            recentVisited.length
+              ? `<ul class="l activity-list">${recentVisited.map((item) => `
+                  <li><span><b>${esc(item.name)}</b><small>${esc(item.category)}${item.date ? ` · ${esc(item.date)}` : ""}</small></span><span class="activity-rating">${item.rating ? `${esc(item.rating)}★` : "—"}</span></li>`).join("")}</ul>`
+              : '<div class="empty">No visited places recorded yet.</div>'
+          }
+        </section>
+      </div>`;
 
     const seedButton = $("seed");
     if (seedButton) seedButton.addEventListener("click", seedData);
@@ -522,7 +653,7 @@
     view.innerHTML =
       '<h1>Settings</h1>' +
       '<div class="panel" style="max-width:520px"><label for="s1">Site name</label><input id="s1"><label for="s3">Contact email</label><input id="s3" type="email"><p><button class="btn" id="ss" type="button">Save settings</button></p></div>' +
-      '<div class="panel export-panel" style="max-width:520px;margin-top:16px"><h3>Export for the public site</h3><p style="color:var(--muted)">Download published content or everything as JSON. Paste exported news into the <code>editorial-news-data</code> script on the public page.</p><button class="btn alt" data-export="places" type="button">Published places</button> <button class="btn alt" data-export="news" type="button">Published news</button> <button class="btn alt" data-export="all" type="button">All data</button></div>';
+      '<div class="panel export-panel" style="max-width:520px;margin-top:16px"><h3>Export for the public site</h3><p style="color:var(--muted)">Download published content or everything as JSON for website updates.</p><button class="btn alt" data-export="places" type="button">Published places</button> <button class="btn alt" data-export="visited" type="button">Visited places</button> <button class="btn alt" data-export="news" type="button">Published news</button> <button class="btn alt" data-export="parking" type="button">Published parking</button> <button class="btn alt" data-export="all" type="button">All data</button></div>';
 
     fill = updateSettingsFields;
     updateSettingsFields();
@@ -567,8 +698,16 @@
           summary,
           url,
         }));
+    } else if (kind === "visited") {
+      payload = {
+        visited: data.visited.filter((item) => (item.status || "Published") === "Published"),
+      };
+    } else if (kind === "parking") {
+      payload = {
+        parking: data.parking.filter((item) => (item.status || "Published") === "Published"),
+      };
     } else {
-      payload = { settings, places: data.places, news: data.news };
+      payload = { settings, places: data.places, visited: data.visited, news: data.news, parking: data.parking };
     }
     const blob = new Blob([JSON.stringify(payload, null, 2)], {
       type: "application/json",
@@ -592,8 +731,19 @@
       ["Gov. Pack Rd bus terminals", "Bus terminal", "Transport", "Victory Liner and Genesis buses to Manila.", 452, 168, "Victory Liner Governor Pack Road, Baguio", "Book ahead on holidays"],
     ];
 
-    Promise.all(
-      samples.map((sample, index) =>
+    const visitedSamples = [
+      ["Burnham Park", "2026-12-12", "Nature", 5, "Boat ride and an easy walk around the lake.", "Published"],
+      ["Tam-awan Village", "2026-12-10", "Culture", 4, "Art galleries and traditional village exhibits.", "Published"],
+      ["Mines View Park", "2026-12-08", "Views", 5, "Mountain views were best before sunset.", "Draft"],
+    ];
+
+    const parkingSamples = [
+      ["Burnham Park parking", "Public", "Burnham Park, Baguio City", 120, "Varies by operator", "Open 24 hours", "Use designated public parking areas.", "Published"],
+      ["SM City Baguio parking", "Mall", "Luna Road, Baguio City", 500, "See mall rate board", "Mall hours", "Vehicles are subject to mall parking rules.", "Published"],
+    ];
+
+    Promise.all([
+      ...samples.map((sample, index) =>
         database
           .collection("places")
           .doc(`seedp${index}`)
@@ -609,7 +759,29 @@
             status: "Published",
           }),
       ),
-    )
+      ...visitedSamples.map((sample, index) =>
+        database.collection("visited").doc(`seedv${index}`).set({
+          name: sample[0],
+          date: sample[1],
+          category: sample[2],
+          rating: sample[3],
+          notes: sample[4],
+          status: sample[5],
+        }),
+      ),
+      ...parkingSamples.map((sample, index) =>
+        database.collection("parking").doc(`seedpk${index}`).set({
+          name: sample[0],
+          type: sample[1],
+          location: sample[2],
+          capacity: sample[3],
+          fee: sample[4],
+          hours: sample[5],
+          notes: sample[6],
+          status: sample[7],
+        }),
+      ),
+    ])
       .then(() => toast("Sample data loaded"))
       .catch(showError);
   }
@@ -650,6 +822,28 @@
         if (fill) fill();
       },
       (error) => toast(`News database error: ${error.message}`),
+    );
+
+    database.collection("visited").onSnapshot(
+      (snapshot) => {
+        data.visited = snapshot.docs.map((documentSnapshot) =>
+          Object.assign({ id: documentSnapshot.id }, documentSnapshot.data()),
+        );
+        freshlyLoaded.visited = true;
+        if (fill) fill();
+      },
+      (error) => toast(`Visited places database error: ${error.message}`),
+    );
+
+    database.collection("parking").onSnapshot(
+      (snapshot) => {
+        data.parking = snapshot.docs.map((documentSnapshot) =>
+          Object.assign({ id: documentSnapshot.id }, documentSnapshot.data()),
+        );
+        freshlyLoaded.parking = true;
+        if (fill) fill();
+      },
+      (error) => toast(`Parking database error: ${error.message}`),
     );
 
     database.doc("settings/site").onSnapshot((snapshot) => {
