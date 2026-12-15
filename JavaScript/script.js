@@ -296,49 +296,13 @@ if (storedTheme !== "light" && storedTheme !== "dark") {
   systemColorScheme.addEventListener("change", syncThemeToggle);
 }
 
-const heroSlideSources = [
-  "BG view.jpg",
-  "Burnham Park 3.jpg",
-  "Minesview 2.jpg",
-  "Botanical Garden 3.jpg",
-];
-const heroBackground = $("hero-background");
-const heroIndicators = $("hero-indicators");
-const heroSlides = [];
-const heroDots = [];
-let currentHeroSlide = 0;
-
-heroSlideSources.forEach((filename, index) => {
-  const slide = document.createElement("img");
-  slide.className = "hero-background-slide";
-  slide.src = `../Images/${filename}`;
-  slide.alt = "";
-  slide.draggable = false;
-  if (index === currentHeroSlide) slide.classList.add("is-active");
-  heroBackground.appendChild(slide);
-  heroSlides.push(slide);
-
-  const dot = document.createElement("span");
-  dot.className = "hero-indicator";
-  dot.setAttribute("aria-hidden", "true");
-  if (index === currentHeroSlide) dot.classList.add("is-active");
-  heroIndicators.appendChild(dot);
-  heroDots.push(dot);
-});
-
-function showNextHeroSlide() {
-  heroSlides[currentHeroSlide].classList.remove("is-active");
-  heroDots[currentHeroSlide].classList.remove("is-active");
-  currentHeroSlide = (currentHeroSlide + 1) % heroSlides.length;
-  heroSlides[currentHeroSlide].classList.add("is-active");
-  heroDots[currentHeroSlide].classList.add("is-active");
-}
-
+const heroVideo = $("hero-video");
 const prefersReducedMotion =
   window.matchMedia &&
   window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-if (!prefersReducedMotion && heroSlides.length > 1) {
-  window.setInterval(showNextHeroSlide, 6500);
+if (prefersReducedMotion) {
+  heroVideo.removeAttribute("autoplay");
+  heroVideo.pause();
 }
 
 function addOption(select, value, text) {

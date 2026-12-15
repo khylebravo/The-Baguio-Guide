@@ -100,9 +100,25 @@
       <section class="hero-showcase">
         <div
           class="hero-background"
-          id="hero-background"
           aria-hidden="true"
-        ></div>
+        >
+          <video
+            class="hero-background-video"
+            id="hero-video"
+            autoplay
+            muted
+            loop
+            playsinline
+            preload="metadata"
+            poster="../Images/BG%20view.jpg"
+            aria-hidden="true"
+          >
+            <source
+              src="../Images/bg%20drone%20shot.mp4"
+              type="video/mp4"
+            />
+          </video>
+        </div>
         <div class="wrap hero">
           <div class="eyebrow">Baguio City, Benguet, Philippines</div>
           <h1>Your trusted guide to the Summer Capital</h1>
@@ -152,11 +168,6 @@
             >
           </div>
         </div>
-        <div
-          class="hero-indicators"
-          id="hero-indicators"
-          aria-hidden="true"
-        ></div>
       </section>
 
       <section id="map">
