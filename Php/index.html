@@ -367,87 +367,6 @@
         </div>
       </section>
 
-      <section id="transport">
-        <div class="wrap">
-          <div class="transport-heading">
-            <div>
-              <div class="eyebrow">Getting around town</div>
-              <h2>Jeepneys &amp; Grab</h2>
-            </div>
-            <p class="lead">
-              Find common jeepney service areas or open Grab to request a ride.
-              Check route boards and current availability before you go.
-            </p>
-          </div>
-          <div class="transport-layout">
-            <div class="jeepney-panel">
-              <div class="transport-subhead">
-                <div>
-                  <h3>Jeepney route finder</h3>
-                  <p>Search common routes and boarding-area map listings.</p>
-                </div>
-                <label class="sr-only" for="route-search"
-                  >Search jeepney routes</label
-                >
-                <input
-                  id="route-search"
-                  class="route-search"
-                  type="search"
-                  aria-controls="jeepney-routes"
-                  aria-describedby="route-notice"
-                  placeholder="Search a route or area…"
-                />
-              </div>
-              <p class="route-notice" id="route-notice">
-                Baguio jeepney stands are route-specific; this guide is not an
-                official or complete terminal register. Stops and routes can
-                change, so confirm the destination on the jeepney placard and
-                ask locally.
-              </p>
-              <div
-                class="cards route-cards"
-                id="jeepney-routes"
-                aria-live="polite"
-              ></div>
-              <p class="route-empty" id="route-empty" role="status" hidden>
-                No matching route areas. Try another search.
-              </p>
-              <a
-                class="all-terminals-link"
-                href="https://www.google.com/maps/search/?api=1&amp;query=jeepney+terminals+in+Baguio+City"
-                target="_blank"
-                rel="noopener noreferrer"
-                >Search jeepney terminals across Baguio in Google Maps ↗</a
-              >
-            </div>
-            <aside class="grab-card">
-              <span class="grab-badge">GRAB RIDES</span>
-              <div class="grab-icon" aria-hidden="true">G</div>
-              <h3>Book a Grab ride</h3>
-              <p>
-                Open Grab’s official booking screen to set your pickup and
-                destination. A ride is only confirmed in the Grab app, and
-                driver availability may vary by area and time.
-              </p>
-              <a
-                class="btn grab-button"
-                href="https://grab.onelink.me/2695613898?pid=organic_web&amp;c=organic_web&amp;af_adset=grab_website&amp;af_ad=ph&amp;af_channel=transport&amp;af_sub1=book_ride&amp;is_retargeting=true&amp;af_dp=grab%3A%2F%2Fopen%3FscreenType%3DBOOKING&amp;af_force_deeplink=true&amp;af_web_dp=https%3A%2F%2Fwww.grab.com%2Fph%2Fdownload%2F"
-                target="_blank"
-                rel="noopener noreferrer"
-                >Open Grab booking ↗</a
-              >
-              <a
-                class="grab-web-link"
-                href="https://www.grab.com/ph/transport/"
-                target="_blank"
-                rel="noopener noreferrer"
-                >About Grab rides in the Philippines</a
-              >
-            </aside>
-          </div>
-        </div>
-      </section>
-
       <section id="news" class="news-section">
         <div class="wrap">
           <div class="news-masthead">
@@ -540,6 +459,87 @@
             aria-label="Filter places"
           ></div>
           <div class="cards" id="cards"></div>
+        </div>
+      </section>
+
+      <section id="transport">
+        <div class="wrap">
+          <div class="transport-heading">
+            <div>
+              <div class="eyebrow">Getting around town</div>
+              <h2>Jeepneys &amp; Grab</h2>
+            </div>
+            <p class="lead">
+              Find common jeepney service areas or open Grab to request a ride.
+              Check route boards and current availability before you go.
+            </p>
+          </div>
+          <div class="transport-layout">
+            <div class="jeepney-panel">
+              <div class="transport-subhead">
+                <div>
+                  <h3>Jeepney route finder</h3>
+                  <p>Search common routes and boarding-area map listings.</p>
+                </div>
+                <label class="sr-only" for="route-search"
+                  >Search jeepney routes</label
+                >
+                <input
+                  id="route-search"
+                  class="route-search"
+                  type="search"
+                  aria-controls="jeepney-routes"
+                  aria-describedby="route-notice"
+                  placeholder="Search a route or area…"
+                />
+              </div>
+              <p class="route-notice" id="route-notice">
+                Baguio jeepney stands are route-specific; this guide is not an
+                official or complete terminal register. Stops and routes can
+                change, so confirm the destination on the jeepney placard and
+                ask locally.
+              </p>
+              <div
+                class="cards route-cards"
+                id="jeepney-routes"
+                aria-live="polite"
+              ></div>
+              <p class="route-empty" id="route-empty" role="status" hidden>
+                No matching route areas. Try another search.
+              </p>
+              <a
+                class="all-terminals-link"
+                href="https://www.google.com/maps/search/?api=1&amp;query=jeepney+terminals+in+Baguio+City"
+                target="_blank"
+                rel="noopener noreferrer"
+                >Search jeepney terminals across Baguio in Google Maps ↗</a
+              >
+            </div>
+            <aside class="grab-card">
+              <span class="grab-badge">GRAB RIDES</span>
+              <div class="grab-icon" aria-hidden="true">G</div>
+              <h3>Book a Grab ride</h3>
+              <p>
+                Open Grab’s official booking screen to set your pickup and
+                destination. A ride is only confirmed in the Grab app, and
+                driver availability may vary by area and time.
+              </p>
+              <a
+                class="btn grab-button"
+                href="https://grab.onelink.me/2695613898?pid=organic_web&amp;c=organic_web&amp;af_adset=grab_website&amp;af_ad=ph&amp;af_channel=transport&amp;af_sub1=book_ride&amp;is_retargeting=true&amp;af_dp=grab%3A%2F%2Fopen%3FscreenType%3DBOOKING&amp;af_force_deeplink=true&amp;af_web_dp=https%3A%2F%2Fwww.grab.com%2Fph%2Fdownload%2F"
+                target="_blank"
+                rel="noopener noreferrer"
+                >Open Grab booking ↗</a
+              >
+              <a
+                class="grab-web-link"
+                href="https://www.grab.com/ph/transport/"
+                target="_blank"
+                rel="noopener noreferrer"
+                >About Grab rides in the Philippines</a
+              >
+            </aside>
+          </div>
         </div>
       </section>
 
