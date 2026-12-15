@@ -92,53 +92,67 @@
     </header>
 
     <main id="top">
-      <div class="wrap hero">
-        <div class="eyebrow">Baguio City, Benguet, Philippines</div>
-        <h1>Your trusted guide to the Summer Capital</h1>
-        <p>
-          Pine forests, cool mountain air, markets, museums and strawberry taho.
-          Plan your visit with an illustrated map, one-tap Google Maps
-          directions and practical local advice.
-        </p>
-        <p>
-          <a class="btn" href="#map">Open the map</a> &nbsp;
-          <a class="btn alt" href="#places">Browse places</a>
-        </p>
-        <div class="facts">
-          <div class="fact">
-            <b>~1,540 m</b><small>Elevation above sea level</small>
+      <section class="hero-showcase">
+        <div
+          class="hero-background"
+          id="hero-background"
+          aria-hidden="true"
+        ></div>
+        <div class="wrap hero">
+          <div class="eyebrow">Baguio City, Benguet, Philippines</div>
+          <h1>Your trusted guide to the Summer Capital</h1>
+          <p>
+            Pine forests, cool mountain air, markets, museums and strawberry
+            taho. Plan your visit with an illustrated map, one-tap Google Maps
+            directions and practical local advice.
+          </p>
+          <p>
+            <a class="btn" href="#map">Open the map</a> &nbsp;
+            <a class="btn alt" href="#places">Browse places</a>
+          </p>
+          <div class="facts">
+            <div class="fact">
+              <b>~1,540 m</b><small>Elevation above sea level</small>
+            </div>
+            <div class="fact">
+              <b>15–23 °C</b><small>Typical year-round range</small>
+            </div>
+            <div class="fact"><b>~250 km</b><small>North of Manila</small></div>
+            <div class="fact">
+              <b>Nov–May</b><small>Driest, best months</small>
+            </div>
           </div>
-          <div class="fact">
-            <b>15–23 °C</b><small>Typical year-round range</small>
-          </div>
-          <div class="fact"><b>~250 km</b><small>North of Manila</small></div>
-          <div class="fact">
-            <b>Nov–May</b><small>Driest, best months</small>
+          <div class="weather-card" id="weather" aria-live="polite">
+            <div class="weather-main">
+              <span class="weather-icon" id="weather-icon" aria-hidden="true"
+                >⛅</span
+              >
+              <div><small>Live weather in</small><b>Baguio City</b></div>
+            </div>
+            <div class="weather-reading">
+              <strong id="weather-temp">-- °C</strong
+              ><span id="weather-condition">Loading weather…</span>
+            </div>
+            <div class="weather-details">
+              <span
+                ><small>Feels like</small><b id="weather-feels">-- °C</b></span
+              >
+              <span
+                ><small>Humidity</small><b id="weather-humidity">--%</b></span
+              >
+              <span><small>Wind</small><b id="weather-wind">-- km/h</b></span>
+            </div>
+            <time class="weather-updated" id="weather-updated"
+              >Checking live conditions…</time
+            >
           </div>
         </div>
-        <div class="weather-card" id="weather" aria-live="polite">
-          <div class="weather-main">
-            <span class="weather-icon" id="weather-icon" aria-hidden="true"
-              >⛅</span
-            >
-            <div><small>Live weather in</small><b>Baguio City</b></div>
-          </div>
-          <div class="weather-reading">
-            <strong id="weather-temp">-- °C</strong
-            ><span id="weather-condition">Loading weather…</span>
-          </div>
-          <div class="weather-details">
-            <span
-              ><small>Feels like</small><b id="weather-feels">-- °C</b></span
-            >
-            <span><small>Humidity</small><b id="weather-humidity">--%</b></span>
-            <span><small>Wind</small><b id="weather-wind">-- km/h</b></span>
-          </div>
-          <time class="weather-updated" id="weather-updated"
-            >Checking live conditions…</time
-          >
-        </div>
-      </div>
+        <div
+          class="hero-indicators"
+          id="hero-indicators"
+          aria-hidden="true"
+        ></div>
+      </section>
 
       <section id="map">
         <div class="wrap">
