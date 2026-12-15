@@ -109,6 +109,9 @@ body::before {
   padding: 10px 0;
 }
 .logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
   font:
     700 1.2rem Fraunces,
     Georgia,
@@ -117,7 +120,13 @@ body::before {
   text-decoration: none;
   white-space: nowrap;
 }
-.logo span {
+.logo img {
+  display: block;
+  width: 40px;
+  height: 28px;
+  object-fit: contain;
+}
+.logo-name > span {
   color: var(--accent);
 }
 nav {
