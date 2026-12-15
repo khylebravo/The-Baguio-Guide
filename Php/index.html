@@ -11,11 +11,11 @@
     </title>
     <meta
       name="claude:search"
-      content="A travel guide website for Baguio City, Philippines, with an interactive Google Maps embed focused on Baguio City, a 3-day itinerary, Google Maps directions, top attractions, food spots, getting-there tips and a FAQ. Styled in pine green and cream. Also known as a Summer Capital of the Philippines tourist guide."
+      content="A travel guide website for Baguio City, Philippines, with an interactive Google Maps embed, calendar-based itinerary planning for flexible trip lengths, Google Maps directions, top attractions, food spots, getting-there tips and a FAQ. Styled in pine green and cream. Also known as a Summer Capital of the Philippines tourist guide."
     />
     <meta
       name="description"
-      content="The Baguio Guide: top things to do in Baguio City, a Google Maps view centered on Baguio, turn-by-turn navigation via Google Maps, how to get there, best time to visit and local tips."
+      content="The Baguio Guide: top things to do in Baguio City, a customizable calendar-based itinerary planner, Google Maps directions, how to get there, best time to visit and local tips."
     />
     <link rel="icon" type="image/png" href="../Images/logo.png" />
     <link rel="canonical" href="https://thebaguioguide.example/" />
@@ -631,16 +631,70 @@
 
       <section id="itinerary">
         <div class="wrap">
-          <h2>3-day Baguio itinerary</h2>
+          <h2>Build your Baguio itinerary</h2>
           <p class="lead">
-            A relaxed plan that groups nearby sights together to limit time in
-            traffic. Each stop links to the map and to Google Maps directions.
+            Choose a trip start date and stay length, then explore a suggested
+            plan for each day. Adjust stops to suit your visit.
+          </p>
+          <details class="trip-settings" id="trip-settings">
+            <summary id="trip-settings-summary">
+              Choose a trip date and stay length
+            </summary>
+            <div class="trip-settings-panel">
+              <div class="calendar-shell">
+                <div class="calendar-heading">
+                  <button
+                    class="calendar-nav"
+                    id="calendar-prev"
+                    type="button"
+                    aria-label="Previous month"
+                  >
+                    ‹
+                  </button>
+                  <h3 id="calendar-month" aria-live="polite"></h3>
+                  <button
+                    class="calendar-nav"
+                    id="calendar-next"
+                    type="button"
+                    aria-label="Next month"
+                  >
+                    ›
+                  </button>
+                </div>
+                <div
+                  class="calendar-grid"
+                  id="trip-calendar"
+                  role="group"
+                  aria-label="Choose the first day of your trip"
+                ></div>
+                <p class="calendar-summary" id="trip-date-summary" aria-live="polite"></p>
+              </div>
+              <div class="itinerary-controls">
+                <label for="stay-days">How many days are you staying?</label>
+                <select id="stay-days" name="stay-days">
+                  <option value="1">1 day</option>
+                  <option value="2">2 days</option>
+                  <option value="3" selected>3 days</option>
+                  <option value="4">4 days</option>
+                  <option value="5">5 days</option>
+                  <option value="6">6 days</option>
+                  <option value="7">7 days</option>
+                </select>
+                <button class="btn" id="suggest-itinerary" type="button">
+                  Make a suggested itinerary
+                </button>
+              </div>
+            </div>
+          </details>
+          <p class="itinerary-tip">
+            Pick or change your start date any time. Past dates are disabled;
+            the highlighted dates show your planned stay.
           </p>
           <div
             class="days"
             id="days"
             role="group"
-            aria-label="Choose a day"
+            aria-label="Choose an itinerary day"
           ></div>
           <div class="daytitle">
             <h3 id="daytitle"></h3>
@@ -654,6 +708,9 @@
             >
           </div>
           <ol class="tl" id="tl"></ol>
+          <button class="btn alt" id="add-stop" type="button">
+            + Add a stop
+          </button>
         </div>
       </section>
 

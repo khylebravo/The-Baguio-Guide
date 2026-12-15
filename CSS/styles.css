@@ -1061,11 +1061,156 @@ details p {
   margin: 0.6em 0 0;
   color: var(--muted);
 }
+.trip-settings {
+  margin: 18px 0 0;
+  padding: 0;
+  overflow: hidden;
+}
+.trip-settings > summary {
+  padding: 14px 18px;
+}
+.trip-settings[open] > summary {
+  border-bottom: 1px solid var(--line);
+}
+.trip-settings > summary:focus-visible,
+.calendar-nav:focus-visible,
+.calendar-date:focus-visible {
+  outline: 2px solid var(--pine);
+  outline-offset: 2px;
+}
+.trip-settings-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(210px, 0.9fr);
+  align-items: start;
+  gap: 20px;
+  padding: 16px;
+}
+.calendar-shell {
+  min-width: 0;
+  padding: 14px;
+  background: color-mix(in srgb, var(--bg) 50%, var(--card));
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.calendar-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.calendar-heading h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+.calendar-nav {
+  width: 36px;
+  height: 36px;
+  color: var(--pine);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font: inherit;
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+}
+.calendar-nav:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+.calendar-weekday {
+  padding: 4px 0;
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-align: center;
+}
+.calendar-date {
+  min-width: 0;
+  aspect-ratio: 1;
+  color: var(--ink);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+.calendar-date:hover:not(:disabled) {
+  border-color: var(--pine);
+}
+.calendar-date.trip-date {
+  background: color-mix(in srgb, var(--pine) 14%, var(--card));
+  border-color: color-mix(in srgb, var(--pine) 42%, var(--line));
+}
+.calendar-date.trip-start,
+.calendar-date[aria-pressed="true"] {
+  color: var(--bg);
+  background: var(--pine);
+  border-color: var(--pine);
+  font-weight: 700;
+}
+.calendar-date:disabled {
+  color: var(--muted);
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+.calendar-summary {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+.trip-settings .itinerary-controls {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  padding: 4px 0;
+}
+.itinerary-controls label {
+  font-weight: 600;
+}
+.itinerary-controls select {
+  min-height: 42px;
+  padding: 8px 10px;
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font: inherit;
+}
+.itinerary-controls select:focus-visible {
+  outline: 2px solid var(--pine);
+  outline-offset: 2px;
+}
+.itinerary-controls .btn {
+  align-self: flex-start;
+  margin-top: 6px;
+}
+.calendar-date:focus-visible {
+  outline-offset: 1px;
+}
+.itinerary-tip {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
 .days {
   display: flex;
   gap: 8px;
   flex-wrap: wrap;
   margin: 18px 0;
+}
+@media (max-width: 680px) {
+  .trip-settings-panel {
+    grid-template-columns: 1fr;
+  }
 }
 .tl {
   list-style: none;
@@ -1099,6 +1244,45 @@ details p {
   text-transform: uppercase;
   letter-spacing: 0.06em;
 }
+.itinerary-stop-fields {
+  display: grid;
+  grid-template-columns: minmax(130px, 0.55fr) minmax(220px, 1fr);
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.itinerary-stop-fields label,
+.itinerary-note {
+  display: grid;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+.itinerary-stop input,
+.itinerary-stop select,
+.itinerary-stop textarea {
+  width: 100%;
+  min-height: 42px;
+  padding: 8px 10px;
+  color: var(--ink);
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font: inherit;
+}
+.itinerary-stop textarea {
+  resize: vertical;
+  line-height: 1.45;
+}
+.itinerary-stop .itinerary-note {
+  margin-bottom: 12px;
+}
+.itinerary-stop input:focus-visible,
+.itinerary-stop select:focus-visible,
+.itinerary-stop textarea:focus-visible {
+  outline: 2px solid var(--pine);
+  outline-offset: 2px;
+}
 .tl h3 {
   font-size: 1.1rem;
   margin: 0.2em 0;
@@ -1110,6 +1294,7 @@ details p {
 }
 .tl .row {
   display: flex;
+  flex-wrap: wrap;
   gap: 14px;
   font-size: 0.9rem;
   font-weight: 600;
@@ -1135,6 +1320,14 @@ details p {
 .daytitle .btn {
   padding: 9px 16px;
   font-size: 0.9rem;
+}
+.daytitle .btn[hidden] {
+  display: none;
+}
+@media (max-width: 520px) {
+  .itinerary-stop-fields {
+    grid-template-columns: 1fr;
+  }
 }
 .site-footer {
   border-top: 4px solid var(--gold);

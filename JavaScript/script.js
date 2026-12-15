@@ -715,72 +715,257 @@ showMoreButton.addEventListener("click", () => {
 
 renderPlaces();
 
-const itinerary = [
+const suggestedDays = [
   {
-    title: "Day 1 · City centre",
+    title: "City centre & local flavours",
     stops: [
-      [
-        "8:30 AM",
-        "burnham",
-        "Start with a morning stroll or pedal boat ride while the park is quiet.",
-      ],
-      [
-        "10:30 AM",
-        "market",
-        "Sample strawberries and coffee, and shop for pasalubong.",
-      ],
-      [
-        "12:30 PM",
-        "session",
-        "Lunch at a café or bakery along Baguio’s main street.",
-      ],
-      [
-        "3:00 PM",
-        "botanical",
-        "An easy, shaded walk through the gardens and village replicas.",
-      ],
+      { time: "08:30", placeId: "burnham", description: "Enjoy a cool morning stroll or rent a pedal boat before the park gets busy." },
+      { time: "10:30", placeId: "market", description: "Browse the market for fresh strawberries, local coffee and pasalubong." },
+      { time: "12:30", placeId: "session", description: "Take a relaxed lunch break at a café or bakery along Baguio’s main street." },
+      { time: "15:00", placeId: "botanical", description: "Explore the shaded garden paths and learn about Cordillera culture." },
     ],
   },
   {
-    title: "Day 2 · Pines & viewpoints",
+    title: "Pine trails & mountain views",
     stops: [
-      ["9:00 AM", "johnhay", "Walk the pine trails and have a late brunch."],
-      [
-        "1:30 PM",
-        "wright",
-        "Pony rides, the reflecting pool and a photo of The Mansion gates.",
-      ],
-      [
-        "4:30 PM",
-        "mines",
-        "Catch the afternoon light over the mountains and try local snacks.",
-      ],
+      { time: "09:00", placeId: "johnhay", description: "Walk the pine trails at Camp John Hay and leave time for a café stop." },
+      { time: "13:30", placeId: "wright", description: "Visit Wright Park and see the reflecting pool and The Mansion gates." },
+      { time: "16:00", placeId: "mines", description: "Take in the mountain views and browse the local souvenir stalls." },
     ],
   },
   {
-    title: "Day 3 · Art & culture",
+    title: "Art, heritage & a relaxed send-off",
     stops: [
-      [
-        "9:30 AM",
-        "tamawan",
-        "Explore the village huts, art studios and gallery.",
-      ],
-      [
-        "11:30 AM",
-        "bencab",
-        "See the museum collections, then lunch at the garden café.",
-      ],
-      [
-        "3:30 PM",
-        "session",
-        "A last walk for souvenirs and snacks before heading home.",
-      ],
+      { time: "09:30", placeId: "tamawan", description: "Explore the village huts, local art studios and gallery at an unhurried pace." },
+      { time: "12:00", placeId: "bencab", description: "Visit the museum collections; check opening hours before travelling." },
+      { time: "16:00", placeId: "session", description: "Return to the city centre for a final snack or last-minute pasalubong." },
+    ],
+  },
+  {
+    title: "A slower day among the pines",
+    stops: [
+      { time: "09:30", placeId: "johnhay", description: "Take an easy forest walk, with time for breakfast or coffee nearby." },
+      { time: "14:00", placeId: "burnham", description: "Keep the afternoon flexible for a boat ride, bike rental or a rest in the park." },
+    ],
+  },
+  {
+    title: "Gardens & local discoveries",
+    stops: [
+      { time: "09:30", placeId: "botanical", description: "Explore the garden paths and cultural exhibits at a slower pace." },
+      { time: "13:00", placeId: "market", description: "Try a local lunch and pick up treats you missed on your first visit." },
+    ],
+  },
+  {
+    title: "Choose your favourite neighbourhood",
+    stops: [
+      { time: "10:00", placeId: "session", description: "Revisit a favourite café, shop or city-centre stop." },
+      { time: "14:00", placeId: "wright", description: "Enjoy a flexible afternoon around the eastern parks." },
+    ],
+  },
+  {
+    title: "A final Baguio morning",
+    stops: [
+      { time: "09:00", placeId: "market", description: "Pick up fresh produce and pasalubong before your trip home." },
+      { time: "11:00", placeId: "burnham", description: "Finish with a relaxed city-centre walk, allowing time for traffic." },
     ],
   },
 ];
+const itineraryStorageKey = "baguio-guide-itinerary";
+const tripStartStorageKey = "baguio-guide-trip-start";
+const millisecondsPerDay = 24 * 60 * 60 * 1000;
+
+function localDateString(date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function parseLocalDate(value) {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return null;
+  }
+  const [year, month, day] = value.split("-").map(Number);
+  const date = new Date(year, month - 1, day);
+  return localDateString(date) === value ? date : null;
+}
+
+function dateOnly(date) {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+}
+
+function dateOffset(date, startDate) {
+  const dateUtc = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
+  const startUtc = Date.UTC(
+    startDate.getFullYear(),
+    startDate.getMonth(),
+    startDate.getDate(),
+  );
+  return Math.round((dateUtc - startUtc) / millisecondsPerDay);
+}
+
+function formatTripDate(date, options) {
+  return new Intl.DateTimeFormat(undefined, options).format(date);
+}
+
+const today = dateOnly(new Date());
+
+function makeSuggestedDays(count) {
+  return suggestedDays.slice(0, count).map((day) => ({
+    title: day.title,
+    stops: day.stops.map((stop) => ({ ...stop })),
+  }));
+}
+
+function readSavedItinerary() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(itineraryStorageKey));
+    if (
+      Array.isArray(saved) &&
+      saved.length >= 1 &&
+      saved.length <= suggestedDays.length &&
+      saved.every(
+        (day) =>
+          typeof day.title === "string" &&
+          Array.isArray(day.stops) &&
+          day.stops.every(
+            (stop) =>
+              typeof stop.time === "string" &&
+              typeof stop.description === "string" &&
+              places.some((place) => place.id === stop.placeId),
+          ),
+      )
+    ) {
+      return saved;
+    }
+  } catch (error) {
+    console.warn("Could not load the saved itinerary.", error);
+  }
+  return makeSuggestedDays(3);
+}
+
+function readSavedTripStart() {
+  try {
+    const saved = parseLocalDate(localStorage.getItem(tripStartStorageKey));
+    if (saved && saved >= today) return saved;
+  } catch (error) {
+    console.warn("Could not load the saved trip date.", error);
+  }
+  return new Date(today);
+}
+
+let itinerary = readSavedItinerary();
 let selectedDay = 0;
+let tripStartDate = readSavedTripStart();
+let calendarMonth = new Date(
+  tripStartDate.getFullYear(),
+  tripStartDate.getMonth(),
+  1,
+);
+$("stay-days").value = String(itinerary.length);
+
+function saveItinerary() {
+  try {
+    localStorage.setItem(itineraryStorageKey, JSON.stringify(itinerary));
+  } catch (error) {
+    console.warn("Could not save the itinerary on this device.", error);
+  }
+}
+
+function saveTripStart() {
+  try {
+    localStorage.setItem(tripStartStorageKey, localDateString(tripStartDate));
+  } catch (error) {
+    console.warn("Could not save the trip date on this device.", error);
+  }
+}
+
+function updateTripSettingsSummary() {
+  const stayLength = $("stay-days").selectedOptions[0].textContent;
+  $("trip-settings-summary").textContent =
+    `Trip details · ${formatTripDate(tripStartDate, { dateStyle: "medium" })} · ${stayLength}`;
+}
+
+function renderTripCalendar() {
+  const calendar = $("trip-calendar");
+  calendar.replaceChildren();
+  $("calendar-month").textContent = formatTripDate(calendarMonth, {
+    month: "long",
+    year: "numeric",
+  });
+  $("calendar-prev").disabled =
+    calendarMonth.getFullYear() === today.getFullYear() &&
+    calendarMonth.getMonth() === today.getMonth();
+
+  ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].forEach((weekday) => {
+    const label = document.createElement("span");
+    label.className = "calendar-weekday";
+    label.textContent = weekday;
+    label.setAttribute("aria-hidden", "true");
+    calendar.appendChild(label);
+  });
+
+  const year = calendarMonth.getFullYear();
+  const month = calendarMonth.getMonth();
+  const firstWeekday = new Date(year, month, 1).getDay();
+  for (let blankIndex = 0; blankIndex < firstWeekday; blankIndex += 1) {
+    const blank = document.createElement("span");
+    blank.setAttribute("aria-hidden", "true");
+    calendar.appendChild(blank);
+  }
+
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  for (let dayNumber = 1; dayNumber <= daysInMonth; dayNumber += 1) {
+    const date = new Date(year, month, dayNumber);
+    const stayDay = dateOffset(date, tripStartDate);
+    const isTripDate = stayDay >= 0 && stayDay < itinerary.length;
+    const button = document.createElement("button");
+    button.className = "calendar-date";
+    button.type = "button";
+    button.textContent = String(dayNumber);
+    button.disabled = date < today;
+    button.setAttribute(
+      "aria-label",
+      `Start trip on ${formatTripDate(date, { dateStyle: "full" })}${isTripDate ? `, Day ${stayDay + 1} of your stay` : ""}`,
+    );
+    button.setAttribute("aria-pressed", String(stayDay === 0));
+    if (isTripDate) button.classList.add("trip-date");
+    if (stayDay === 0) button.classList.add("trip-start");
+    if (!button.disabled) {
+      button.addEventListener("click", () => {
+        tripStartDate = date;
+        selectedDay = 0;
+        calendarMonth = new Date(year, month, 1);
+        saveTripStart();
+        updateTripSettingsSummary();
+        renderItinerary();
+      });
+    }
+    calendar.appendChild(button);
+  }
+
+  $("trip-date-summary").textContent =
+    `Trip starts ${formatTripDate(tripStartDate, { dateStyle: "medium" })}. ` +
+    `${itinerary.length}-day stay highlighted; past dates are disabled.`;
+}
+
+function updateDateCalendar(direction) {
+  calendarMonth = new Date(
+    calendarMonth.getFullYear(),
+    calendarMonth.getMonth() + direction,
+    1,
+  );
+  renderTripCalendar();
+}
+
+$("calendar-prev").addEventListener("click", () => updateDateCalendar(-1));
+$("calendar-next").addEventListener("click", () => updateDateCalendar(1));
 
 function renderItinerary() {
+  selectedDay = Math.min(selectedDay, itinerary.length - 1);
+  renderTripCalendar();
+  updateTripSettingsSummary();
+
   const dayButtons = $("days");
   dayButtons.replaceChildren();
   itinerary.forEach((day, index) => {
@@ -788,7 +973,7 @@ function renderItinerary() {
     button.className = "chip";
     button.type = "button";
     button.textContent = `Day ${index + 1}`;
-    button.setAttribute("aria-pressed", index === selectedDay);
+    button.setAttribute("aria-pressed", String(index === selectedDay));
     button.addEventListener("click", () => {
       selectedDay = index;
       renderItinerary();
@@ -797,28 +982,80 @@ function renderItinerary() {
   });
 
   const day = itinerary[selectedDay];
-  $("daytitle").textContent = day.title;
-  const ids = day.stops.map((stop) => stop[1]);
-  let routeUrl = `${googleMapsDirections}&origin=${encodeURIComponent(findPlace(ids[0]).q)}&destination=${encodeURIComponent(findPlace(ids[ids.length - 1]).q)}`;
-  const waypoints = ids
-    .slice(1, -1)
-    .map((id) => findPlace(id).q)
-    .join("|");
-  if (waypoints) routeUrl += `&waypoints=${encodeURIComponent(waypoints)}`;
-  $("fullroute").href = `${routeUrl}&travelmode=driving`;
+  const itineraryDate = new Date(
+    tripStartDate.getFullYear(),
+    tripStartDate.getMonth(),
+    tripStartDate.getDate() + selectedDay,
+  );
+  $("daytitle").textContent =
+    `Day ${selectedDay + 1} · ${formatTripDate(itineraryDate, { weekday: "short", month: "short", day: "numeric" })} · ${day.title}`;
+
+  const ids = day.stops.map((stop) => stop.placeId);
+  const routeLink = $("fullroute");
+  if (ids.length) {
+    let routeUrl = `${googleMapsDirections}&origin=${encodeURIComponent(findPlace(ids[0]).q)}&destination=${encodeURIComponent(findPlace(ids[ids.length - 1]).q)}`;
+    const waypoints = ids
+      .slice(1, -1)
+      .map((id) => findPlace(id).q)
+      .join("|");
+    if (waypoints) routeUrl += `&waypoints=${encodeURIComponent(waypoints)}`;
+    routeLink.href = `${routeUrl}&travelmode=driving`;
+    routeLink.hidden = false;
+  } else {
+    routeLink.hidden = true;
+  }
 
   const timeline = $("tl");
   timeline.replaceChildren();
-  day.stops.forEach(([time, id, description]) => {
-    const place = findPlace(id);
+  day.stops.forEach((stop, stopIndex) => {
+    const place = findPlace(stop.placeId);
     const item = document.createElement("li");
-    const timeLabel = document.createElement("span");
-    timeLabel.className = "time";
-    timeLabel.textContent = time;
+    item.className = "itinerary-stop";
+    const fields = document.createElement("div");
+    fields.className = "itinerary-stop-fields";
+    const timeLabel = document.createElement("label");
+    timeLabel.textContent = "Time";
+    const timeInput = document.createElement("input");
+    timeInput.type = "time";
+    timeInput.value = stop.time;
+    timeInput.setAttribute("aria-label", `Time for ${place.n}`);
+    timeInput.addEventListener("change", () => {
+      stop.time = timeInput.value;
+      saveItinerary();
+    });
+    timeLabel.appendChild(timeInput);
+
+    const placeLabel = document.createElement("label");
+    placeLabel.textContent = "Place";
+    const placeSelect = document.createElement("select");
+    placeSelect.setAttribute("aria-label", `Place for stop ${stopIndex + 1}`);
+    places.forEach((optionPlace) =>
+      addOption(placeSelect, optionPlace.id, optionPlace.n),
+    );
+    placeSelect.value = stop.placeId;
+    placeSelect.addEventListener("change", () => {
+      stop.placeId = placeSelect.value;
+      saveItinerary();
+      renderItinerary();
+    });
+    placeLabel.appendChild(placeSelect);
+    fields.append(timeLabel, placeLabel);
+
+    const noteLabel = document.createElement("label");
+    noteLabel.className = "itinerary-note";
+    noteLabel.textContent = "Your plan for this stop";
+    const noteInput = document.createElement("textarea");
+    noteInput.rows = 2;
+    noteInput.value = stop.description;
+    noteInput.setAttribute("aria-label", `Notes for ${place.n}`);
+    noteInput.addEventListener("change", () => {
+      stop.description = noteInput.value;
+      saveItinerary();
+    });
+    noteLabel.appendChild(noteInput);
+
     const heading = document.createElement("h3");
     heading.textContent = place.n;
-    const text = document.createElement("p");
-    text.textContent = description;
     const row = document.createElement("div");
     row.className = "row";
     const showButton = document.createElement("button");
@@ -833,11 +1070,47 @@ function renderItinerary() {
     navigateLink.target = "_blank";
     navigateLink.rel = "noopener";
     navigateLink.textContent = "Navigate";
-    row.append(showButton, navigateLink);
-    item.append(timeLabel, heading, text, row);
+    const removeButton = document.createElement("button");
+    removeButton.type = "button";
+    removeButton.textContent = "Remove stop";
+    removeButton.addEventListener("click", () => {
+      day.stops.splice(stopIndex, 1);
+      saveItinerary();
+      renderItinerary();
+    });
+    row.append(showButton, navigateLink, removeButton);
+    item.append(fields, heading, noteLabel, row);
     timeline.appendChild(item);
   });
 }
+
+$("stay-days").addEventListener("change", (event) => {
+  const requestedDays = Number(event.currentTarget.value);
+  itinerary = itinerary.slice(0, requestedDays);
+  if (itinerary.length < requestedDays) {
+    itinerary.push(...makeSuggestedDays(requestedDays).slice(itinerary.length));
+  }
+  selectedDay = Math.min(selectedDay, itinerary.length - 1);
+  saveItinerary();
+  renderItinerary();
+});
+
+$("suggest-itinerary").addEventListener("click", () => {
+  itinerary = makeSuggestedDays(Number($("stay-days").value));
+  selectedDay = 0;
+  saveItinerary();
+  renderItinerary();
+});
+
+$("add-stop").addEventListener("click", () => {
+  itinerary[selectedDay].stops.push({
+    time: "12:00",
+    placeId: "session",
+    description: "Add a note about what you would like to do here.",
+  });
+  saveItinerary();
+  renderItinerary();
+});
 
 renderItinerary();
 
