@@ -138,9 +138,14 @@ const photoLightboxTitle = document.createElement("h2");
 const photoLightboxCategory = document.createElement("span");
 const photoLightboxDescription = document.createElement("p");
 const photoLightboxTip = document.createElement("p");
+const photoLightboxActions = document.createElement("div");
+const photoLightboxMapButton = document.createElement("button");
+const photoLightboxNavigateLink = document.createElement("a");
 const closePhotoLightbox = document.createElement("button");
 let photoLightboxTrigger = null;
 let photoLightboxReturnScroll = { left: 0, top: 0 };
+let photoLightboxPlace = null;
+let photoLightboxScrollToMap = false;
 let photoLightboxItems = [];
 let photoLightboxIndex = 0;
 let photoLightboxDotButtons = [];
@@ -175,11 +180,21 @@ photoLightboxTitle.id = "photo-lightbox-title";
 photoLightboxCategory.className = "photo-lightbox-category";
 photoLightboxDescription.className = "photo-lightbox-description";
 photoLightboxTip.className = "photo-lightbox-tip";
+photoLightboxActions.className = "photo-lightbox-actions";
+photoLightboxMapButton.className = "photo-lightbox-map";
+photoLightboxMapButton.type = "button";
+photoLightboxMapButton.textContent = "Show on map";
+photoLightboxNavigateLink.className = "photo-lightbox-navigate";
+photoLightboxNavigateLink.target = "_blank";
+photoLightboxNavigateLink.rel = "noopener";
+photoLightboxNavigateLink.textContent = "Navigate";
+photoLightboxActions.append(photoLightboxMapButton, photoLightboxNavigateLink);
 photoLightboxDetails.append(
   photoLightboxTitle,
   photoLightboxCategory,
   photoLightboxDescription,
   photoLightboxTip,
+  photoLightboxActions,
 );
 photoLightboxContent.append(photoLightboxFrame, photoLightboxDetails);
 closePhotoLightbox.className = "photo-lightbox-close";
@@ -211,10 +226,12 @@ function showLightboxPhoto(index) {
 function setLightboxPhotos(place, items, currentIndex) {
   photoLightboxItems = items;
   photoLightboxIndex = currentIndex;
+  photoLightboxPlace = place;
   photoLightboxTitle.textContent = place.n;
   photoLightboxCategory.textContent = place.c;
   photoLightboxDescription.textContent = place.d;
   photoLightboxTip.textContent = place.t;
+  photoLightboxNavigateLink.href = `${googleMapsDirections}&destination=${encodeURIComponent(place.q)}`;
   photoLightboxDots.replaceChildren();
   photoLightboxDotButtons = items.map((_, index) => {
     const dot = document.createElement("button");
@@ -235,6 +252,12 @@ photoLightboxPrevious.addEventListener("click", () =>
 photoLightboxNext.addEventListener("click", () =>
   showLightboxPhoto(photoLightboxIndex + 1),
 );
+photoLightboxMapButton.addEventListener("click", () => {
+  if (!photoLightboxPlace) return;
+  pickPlace(photoLightboxPlace.id);
+  photoLightboxScrollToMap = true;
+  photoLightbox.close();
+});
 photoLightboxFrame.addEventListener("pointerdown", (event) => {
   lightboxTouchStartX =
     event.pointerType === "touch" || event.pointerType === "pen"
@@ -265,12 +288,18 @@ photoLightbox.addEventListener("close", () => {
   if (photoLightboxTrigger && photoLightboxTrigger.isConnected) {
     photoLightboxTrigger.focus({ preventScroll: true });
   }
-  const root = document.documentElement;
-  const previousScrollBehavior = root.style.scrollBehavior;
-  root.style.scrollBehavior = "auto";
-  window.scrollTo(photoLightboxReturnScroll.left, photoLightboxReturnScroll.top);
-  root.style.scrollBehavior = previousScrollBehavior;
+  if (photoLightboxScrollToMap) {
+    photoLightboxScrollToMap = false;
+    $("map").scrollIntoView();
+  } else {
+    const root = document.documentElement;
+    const previousScrollBehavior = root.style.scrollBehavior;
+    root.style.scrollBehavior = "auto";
+    window.scrollTo(photoLightboxReturnScroll.left, photoLightboxReturnScroll.top);
+    root.style.scrollBehavior = previousScrollBehavior;
+  }
   photoLightboxTrigger = null;
+  photoLightboxPlace = null;
 });
 
 function $(id) {
@@ -495,7 +524,10 @@ $("go").addEventListener("click", () => {
 pickPlace("burnham");
 
 const categories = ["All", ...new Set(places.map((place) => place.c))];
+const initialPlaceCount = 5;
+const showMoreButton = $("show-more-places");
 let currentCategory = "All";
+let showAllPlaces = false;
 
 function renderPlaces() {
   galleryTimers.forEach((timer) => window.clearInterval(timer));
@@ -512,6 +544,7 @@ function renderPlaces() {
     button.setAttribute("aria-pressed", category === currentCategory);
     button.addEventListener("click", () => {
       currentCategory = category;
+      showAllPlaces = false;
       renderPlaces();
     });
     chips.appendChild(button);
@@ -519,39 +552,37 @@ function renderPlaces() {
 
   const cards = $("cards");
   cards.replaceChildren();
-  places
-    .filter((place) => currentCategory === "All" || place.c === currentCategory)
-    .forEach((place) => {
-      const card = document.createElement("article");
-      card.className = "card";
+  const filteredPlaces = places.filter(
+    (place) => currentCategory === "All" || place.c === currentCategory,
+  );
+  const visiblePlaces = showAllPlaces
+    ? filteredPlaces
+    : filteredPlaces.slice(0, initialPlaceCount);
+  showMoreButton.hidden = filteredPlaces.length <= initialPlaceCount;
+  showMoreButton.textContent = showAllPlaces ? "Show Less" : "Show More...";
 
-      const tag = document.createElement("span");
-      tag.className = "tag";
-      tag.textContent = place.c;
-      const heading = document.createElement("h3");
-      heading.textContent = place.n;
-      const gallery = createPhotoGallery(place);
-      const description = document.createElement("p");
-      description.textContent = place.d;
-      const row = document.createElement("div");
-      row.className = "row";
-      const showButton = document.createElement("button");
-      showButton.type = "button";
-      showButton.textContent = "Show on map";
-      showButton.addEventListener("click", () => {
-        pickPlace(place.id);
-        $("map").scrollIntoView();
-      });
-      const navigateLink = document.createElement("a");
-      navigateLink.href = `${googleMapsDirections}&destination=${encodeURIComponent(place.q)}`;
-      navigateLink.target = "_blank";
-      navigateLink.rel = "noopener";
-      navigateLink.textContent = "Navigate";
-      row.append(showButton, navigateLink);
-      card.append(tag, heading, gallery, description, row);
-      cards.appendChild(card);
-    });
+  visiblePlaces.forEach((place, index) => {
+    const card = document.createElement("article");
+    card.className = "card place-tile";
+    if (index === 0 && visiblePlaces.length >= 3) {
+      card.classList.add("place-tile-featured");
+    }
+
+    const tag = document.createElement("span");
+    tag.className = "tag";
+    tag.textContent = place.c;
+    const heading = document.createElement("h3");
+    heading.textContent = place.n;
+    const gallery = createPhotoGallery(place);
+    card.append(gallery, tag, heading);
+    cards.appendChild(card);
+  });
 }
+
+showMoreButton.addEventListener("click", () => {
+  showAllPlaces = !showAllPlaces;
+  renderPlaces();
+});
 
 renderPlaces();
 
