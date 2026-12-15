@@ -10,6 +10,7 @@ const places = [
     q: "Burnham Park, Baguio",
     d: "The city’s central park, with a small lake for pedal boats, bike rentals and open lawns.",
     t: "Free entry",
+    images: ["Burnham Park.jpg", "Burnham Park 2.jpg"],
   },
   {
     id: "session",
@@ -22,6 +23,7 @@ const places = [
     q: "Session Road, Baguio",
     d: "Baguio’s main street for cafés, bookshops, bakeries and people-watching.",
     t: "Best in the evening",
+    images: ["Session Road.jpg", "Night Market.jpg"],
   },
   {
     id: "market",
@@ -34,6 +36,7 @@ const places = [
     q: "Baguio City Market",
     d: "Fresh strawberries, vegetables, local coffee, woven goods and pasalubong.",
     t: "Go early",
+    images: ["City Market.jpg"],
   },
   {
     id: "botanical",
@@ -47,6 +50,7 @@ const places = [
     q: "Baguio Botanical Garden",
     d: "Landscaped gardens with Igorot village replicas and shaded paths.",
     t: "1–2 hours",
+    images: ["Botanical Garden.jpg", "Botanical.jpg"],
   },
   {
     id: "wright",
@@ -60,6 +64,7 @@ const places = [
     q: "Wright Park, Baguio",
     d: "Famous for its pony rides and reflecting pool, facing the presidential summer residence.",
     t: "Photo stop",
+    images: ["The Mansion.jpg"],
   },
   {
     id: "mines",
@@ -72,6 +77,7 @@ const places = [
     q: "Mines View Park, Baguio",
     d: "A lookout over the Itogon mountains with souvenir stalls and local snacks.",
     t: "Sunset views",
+    images: ["Minesview.jpg", "BG view.jpg"],
   },
   {
     id: "johnhay",
@@ -85,6 +91,7 @@ const places = [
     q: "Camp John Hay, Baguio",
     d: "Pine forest trails, the Cemetery of Negativism and upscale dining.",
     t: "Half day",
+    images: ["Camp John Hay.jpg", "Camp John Hay 2.jpg"],
   },
   {
     id: "tamawan",
@@ -97,6 +104,7 @@ const places = [
     q: "Tam-awan Village, Baguio",
     d: "A reconstructed Cordillera village with huts, art studios and a gallery.",
     t: "1–2 hours",
+    images: ["Tan-awan.jpg"],
   },
   {
     id: "bencab",
@@ -110,12 +118,160 @@ const places = [
     q: "BenCab Museum, Asin Road, Baguio",
     d: "Contemporary Filipino art and Cordillera artifacts in a hillside setting, with a garden café.",
     t: "2 hours",
+    images: ["Ben Cab Museum.jpg", "Ben Cab Museum 1.jpg", "Ben cab Museum 2.jpg"],
   },
 ];
 
 const googleMapsDirections = "https://www.google.com/maps/dir/?api=1";
 const svgNamespace = "http://www.w3.org/2000/svg";
 let selectedPlaceId = null;
+const galleryTimers = new Set();
+const photoLightbox = document.createElement("dialog");
+const photoLightboxContent = document.createElement("div");
+const photoLightboxFrame = document.createElement("div");
+const photoLightboxImage = document.createElement("img");
+const photoLightboxPrevious = document.createElement("button");
+const photoLightboxNext = document.createElement("button");
+const photoLightboxDots = document.createElement("div");
+const photoLightboxDetails = document.createElement("div");
+const photoLightboxTitle = document.createElement("h2");
+const photoLightboxCategory = document.createElement("span");
+const photoLightboxDescription = document.createElement("p");
+const photoLightboxTip = document.createElement("p");
+const closePhotoLightbox = document.createElement("button");
+let photoLightboxTrigger = null;
+let photoLightboxReturnScroll = { left: 0, top: 0 };
+let photoLightboxItems = [];
+let photoLightboxIndex = 0;
+let photoLightboxDotButtons = [];
+let lightboxTouchStartX = null;
+
+photoLightbox.className = "photo-lightbox";
+photoLightbox.setAttribute("aria-labelledby", "photo-lightbox-title");
+photoLightboxContent.className = "photo-lightbox-content";
+photoLightboxFrame.className = "photo-lightbox-frame";
+photoLightboxImage.className = "photo-lightbox-image";
+photoLightboxImage.draggable = false;
+photoLightboxPrevious.className = "photo-lightbox-arrow previous";
+photoLightboxPrevious.type = "button";
+photoLightboxPrevious.setAttribute("aria-label", "Previous photo");
+photoLightboxPrevious.textContent = "‹";
+photoLightboxNext.className = "photo-lightbox-arrow next";
+photoLightboxNext.type = "button";
+photoLightboxNext.setAttribute("aria-label", "Next photo");
+photoLightboxNext.textContent = "›";
+photoLightboxDots.className = "photo-lightbox-dots";
+photoLightboxDots.setAttribute("role", "group");
+photoLightboxDots.setAttribute("aria-label", "Photo navigation");
+photoLightboxFrame.append(
+  photoLightboxImage,
+  photoLightboxPrevious,
+  photoLightboxNext,
+  photoLightboxDots,
+);
+photoLightboxDetails.className = "photo-lightbox-details";
+photoLightboxTitle.className = "photo-lightbox-title";
+photoLightboxTitle.id = "photo-lightbox-title";
+photoLightboxCategory.className = "photo-lightbox-category";
+photoLightboxDescription.className = "photo-lightbox-description";
+photoLightboxTip.className = "photo-lightbox-tip";
+photoLightboxDetails.append(
+  photoLightboxTitle,
+  photoLightboxCategory,
+  photoLightboxDescription,
+  photoLightboxTip,
+);
+photoLightboxContent.append(photoLightboxFrame, photoLightboxDetails);
+closePhotoLightbox.className = "photo-lightbox-close";
+closePhotoLightbox.type = "button";
+closePhotoLightbox.setAttribute("aria-label", "Close photos");
+closePhotoLightbox.textContent = "×";
+photoLightbox.append(closePhotoLightbox, photoLightboxContent);
+document.body.appendChild(photoLightbox);
+
+function showLightboxPhoto(index) {
+  if (!photoLightboxItems.length) return;
+  photoLightboxIndex =
+    (index + photoLightboxItems.length) % photoLightboxItems.length;
+  const item = photoLightboxItems[photoLightboxIndex];
+  photoLightboxImage.src = item.src;
+  photoLightboxImage.alt = item.alt;
+  photoLightboxImage.animate([{ opacity: 0.45 }, { opacity: 1 }], {
+    duration: 500,
+    easing: "ease-in-out",
+  });
+  photoLightboxDotButtons.forEach((dot, dotIndex) => {
+    dot.setAttribute("aria-pressed", String(dotIndex === photoLightboxIndex));
+  });
+  const multiplePhotos = photoLightboxItems.length > 1;
+  photoLightboxPrevious.disabled = !multiplePhotos;
+  photoLightboxNext.disabled = !multiplePhotos;
+}
+
+function setLightboxPhotos(place, items, currentIndex) {
+  photoLightboxItems = items;
+  photoLightboxIndex = currentIndex;
+  photoLightboxTitle.textContent = place.n;
+  photoLightboxCategory.textContent = place.c;
+  photoLightboxDescription.textContent = place.d;
+  photoLightboxTip.textContent = place.t;
+  photoLightboxDots.replaceChildren();
+  photoLightboxDotButtons = items.map((_, index) => {
+    const dot = document.createElement("button");
+    dot.className = "photo-lightbox-dot";
+    dot.type = "button";
+    dot.setAttribute("aria-label", `Show photo ${index + 1} of ${place.n}`);
+    dot.addEventListener("click", () => showLightboxPhoto(index));
+    photoLightboxDots.appendChild(dot);
+    return dot;
+  });
+  showLightboxPhoto(currentIndex);
+}
+
+closePhotoLightbox.addEventListener("click", () => photoLightbox.close());
+photoLightboxPrevious.addEventListener("click", () =>
+  showLightboxPhoto(photoLightboxIndex - 1),
+);
+photoLightboxNext.addEventListener("click", () =>
+  showLightboxPhoto(photoLightboxIndex + 1),
+);
+photoLightboxFrame.addEventListener("pointerdown", (event) => {
+  lightboxTouchStartX =
+    event.pointerType === "touch" || event.pointerType === "pen"
+      ? event.clientX
+      : null;
+});
+photoLightboxFrame.addEventListener("pointerup", (event) => {
+  if (lightboxTouchStartX === null) return;
+  const swipeDistance = event.clientX - lightboxTouchStartX;
+  lightboxTouchStartX = null;
+  if (Math.abs(swipeDistance) >= 45) {
+    showLightboxPhoto(photoLightboxIndex + (swipeDistance < 0 ? 1 : -1));
+  }
+});
+photoLightboxFrame.addEventListener("pointercancel", () => {
+  lightboxTouchStartX = null;
+});
+photoLightbox.addEventListener("click", (event) => {
+  if (event.target === photoLightbox) photoLightbox.close();
+});
+document.addEventListener("keydown", (event) => {
+  if (photoLightbox.open && event.key === "Escape") {
+    event.preventDefault();
+    photoLightbox.close();
+  }
+});
+photoLightbox.addEventListener("close", () => {
+  if (photoLightboxTrigger && photoLightboxTrigger.isConnected) {
+    photoLightboxTrigger.focus({ preventScroll: true });
+  }
+  const root = document.documentElement;
+  const previousScrollBehavior = root.style.scrollBehavior;
+  root.style.scrollBehavior = "auto";
+  window.scrollTo(photoLightboxReturnScroll.left, photoLightboxReturnScroll.top);
+  root.style.scrollBehavior = previousScrollBehavior;
+  photoLightboxTrigger = null;
+});
 
 function $(id) {
   return document.getElementById(id);
@@ -139,6 +295,136 @@ places.forEach((place) => {
 
 function findPlace(id) {
   return places.find((place) => place.id === id);
+}
+
+function createPhotoGallery(place) {
+  const gallery = document.createElement("div");
+  gallery.className = "photo-gallery";
+  gallery.setAttribute("role", "group");
+  gallery.setAttribute("aria-label", `${place.n} photos`);
+
+  const frame = document.createElement("div");
+  frame.className = "photo-gallery-frame";
+  const image = document.createElement("img");
+  image.className = "photo-gallery-image";
+  image.alt = `${place.n} photo`;
+  image.draggable = false;
+  image.tabIndex = 0;
+  image.setAttribute("role", "button");
+  const previous = document.createElement("button");
+  previous.className = "photo-gallery-arrow previous";
+  previous.type = "button";
+  previous.setAttribute("aria-label", `Previous ${place.n} photo`);
+  previous.textContent = "‹";
+  const next = document.createElement("button");
+  next.className = "photo-gallery-arrow next";
+  next.type = "button";
+  next.setAttribute("aria-label", `Next ${place.n} photo`);
+  next.textContent = "›";
+  const dots = document.createElement("div");
+  dots.className = "photo-gallery-dots";
+  dots.setAttribute("role", "group");
+  dots.setAttribute("aria-label", `${place.n} photo navigation`);
+  frame.append(image, previous, next, dots);
+  gallery.appendChild(frame);
+
+  const items = place.images.map((filename, photoIndex) => ({
+    src: `../Images/${filename}`,
+    alt: `${place.n} photo ${photoIndex + 1}`,
+  }));
+  const dotButtons = items.map((_, index) => {
+    const dot = document.createElement("button");
+    dot.className = "photo-gallery-dot";
+    dot.type = "button";
+    dot.setAttribute("aria-label", `Show ${place.n} photo ${index + 1}`);
+    dot.addEventListener("click", () => showPhoto(index));
+    dots.appendChild(dot);
+    return dot;
+  });
+  let currentIndex = 0;
+  let autoSlideTimer = null;
+
+  function showPhoto(index) {
+    currentIndex = (index + items.length) % items.length;
+    image.src = items[currentIndex].src;
+    image.alt = items[currentIndex].alt;
+    image.setAttribute("aria-label", `View full-size ${items[currentIndex].alt}`);
+    image.animate([{ opacity: 0.45 }, { opacity: 1 }], {
+      duration: 500,
+      easing: "ease-in-out",
+    });
+    dotButtons.forEach((dot, dotIndex) => {
+      dot.setAttribute("aria-pressed", String(dotIndex === currentIndex));
+    });
+    const multiplePhotos = items.length > 1;
+    previous.disabled = !multiplePhotos;
+    next.disabled = !multiplePhotos;
+  }
+
+  function openFullSizePhoto() {
+    setLightboxPhotos(place, items, currentIndex);
+    if (typeof photoLightbox.showModal === "function") {
+      photoLightboxTrigger = image;
+      photoLightboxReturnScroll = {
+        left: window.scrollX,
+        top: window.scrollY,
+      };
+      image.focus({ preventScroll: true });
+      photoLightbox.showModal();
+    } else {
+      window.open(items[currentIndex].src, "_blank", "noopener");
+    }
+  }
+
+  image.addEventListener("click", openFullSizePhoto);
+  image.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      openFullSizePhoto();
+    }
+  });
+  function startAutoplay() {
+    if (items.length < 2 || autoSlideTimer !== null) return;
+    autoSlideTimer = window.setInterval(
+      () => showPhoto(currentIndex + 1),
+      10000,
+    );
+    galleryTimers.add(autoSlideTimer);
+  }
+
+  function stopAutoplay() {
+    if (autoSlideTimer === null) return;
+    window.clearInterval(autoSlideTimer);
+    galleryTimers.delete(autoSlideTimer);
+    autoSlideTimer = null;
+  }
+
+  previous.addEventListener("click", () => showPhoto(currentIndex - 1));
+  next.addEventListener("click", () => showPhoto(currentIndex + 1));
+  gallery.addEventListener("mouseenter", startAutoplay);
+  gallery.addEventListener("mouseleave", stopAutoplay);
+  let touchStartX = null;
+  frame.addEventListener("pointerdown", (event) => {
+    touchStartX =
+      event.pointerType === "touch" || event.pointerType === "pen"
+        ? event.clientX
+        : null;
+  });
+  frame.addEventListener("pointerup", (event) => {
+    if (touchStartX === null) return;
+    const swipeDistance = event.clientX - touchStartX;
+    touchStartX = null;
+    if (Math.abs(swipeDistance) >= 45) {
+      showPhoto(currentIndex + (swipeDistance < 0 ? 1 : -1));
+    }
+  });
+  frame.addEventListener("pointercancel", () => {
+    touchStartX = null;
+  });
+
+  showPhoto(currentIndex);
+
+  return gallery;
 }
 
 function pickPlace(id) {
@@ -212,6 +498,9 @@ const categories = ["All", ...new Set(places.map((place) => place.c))];
 let currentCategory = "All";
 
 function renderPlaces() {
+  galleryTimers.forEach((timer) => window.clearInterval(timer));
+  galleryTimers.clear();
+
   const chips = $("chips");
   chips.replaceChildren();
 
@@ -241,6 +530,7 @@ function renderPlaces() {
       tag.textContent = place.c;
       const heading = document.createElement("h3");
       heading.textContent = place.n;
+      const gallery = createPhotoGallery(place);
       const description = document.createElement("p");
       description.textContent = place.d;
       const row = document.createElement("div");
@@ -258,7 +548,7 @@ function renderPlaces() {
       navigateLink.rel = "noopener";
       navigateLink.textContent = "Navigate";
       row.append(showButton, navigateLink);
-      card.append(tag, heading, description, row);
+      card.append(tag, heading, gallery, description, row);
       cards.appendChild(card);
     });
 }

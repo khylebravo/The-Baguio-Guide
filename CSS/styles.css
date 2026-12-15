@@ -47,6 +47,7 @@
 html {
   scroll-padding-top: env(safe-area-inset-top, 0px);
   scroll-behavior: smooth;
+  scrollbar-gutter: stable;
 }
 *,
 *::before,
@@ -465,6 +466,289 @@ section h2 {
   cursor: pointer;
   padding: 0;
   text-decoration: underline;
+}
+.photo-gallery {
+  margin: 10px 0 14px;
+}
+.photo-gallery-frame {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 16 / 10;
+  border-radius: 14px;
+  background: var(--bg);
+  touch-action: pan-y;
+}
+.photo-gallery-frame::before {
+  position: absolute;
+  z-index: 2;
+  top: 12px;
+  right: 12px;
+  padding: 5px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 99px;
+  background: rgba(15, 26, 20, 0.55);
+  color: #fff;
+  content: "Open gallery";
+  font-size: 0.72rem;
+  opacity: 0;
+  pointer-events: none;
+  backdrop-filter: blur(8px);
+  transition: opacity 0.25s ease;
+}
+.photo-gallery-frame:hover::before {
+  opacity: 1;
+}
+.photo-gallery-frame::after {
+  position: absolute;
+  z-index: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 64px;
+  background: linear-gradient(transparent, rgba(0, 0, 0, 0.36));
+  content: "";
+  pointer-events: none;
+}
+.photo-gallery-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  user-select: none;
+  transition:
+    filter 0.45s ease,
+    transform 0.45s ease;
+}
+.photo-gallery-frame:hover .photo-gallery-image {
+  filter: brightness(1.12) saturate(1.08);
+  transform: scale(1.04);
+}
+.photo-gallery-image {
+  cursor: zoom-in;
+}
+.photo-gallery-image:focus-visible {
+  outline: 3px solid var(--pine);
+  outline-offset: -3px;
+}
+.photo-lightbox {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(94vw, 1280px);
+  max-width: none;
+  max-height: 94vh;
+  padding: 56px 24px 24px;
+  overflow: auto;
+  border: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
+  border-radius: 18px;
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.35);
+}
+.photo-lightbox::backdrop {
+  background: rgba(0, 0, 0, 0.82);
+}
+.photo-lightbox-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(240px, 0.8fr);
+  align-items: center;
+  gap: clamp(20px, 4vw, 48px);
+}
+.photo-lightbox-frame {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  aspect-ratio: 4 / 3;
+  border-radius: 14px;
+  background: var(--bg);
+  touch-action: pan-y;
+}
+.photo-lightbox-image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.photo-lightbox-arrow {
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  display: grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  padding: 0;
+  transform: translateY(-50%);
+  border: 0;
+  background: transparent;
+  color: #fff;
+  font-size: 2rem;
+  line-height: 1;
+  cursor: pointer;
+  text-shadow: 0 1px 5px rgba(0, 0, 0, 0.8);
+}
+.photo-lightbox-arrow.previous {
+  left: 8px;
+}
+.photo-lightbox-arrow.next {
+  right: 8px;
+}
+.photo-lightbox-arrow:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.photo-lightbox-dots {
+  position: absolute;
+  z-index: 1;
+  right: 0;
+  bottom: 12px;
+  left: 0;
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+.photo-lightbox-dot {
+  width: 9px;
+  height: 9px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.55);
+  cursor: pointer;
+}
+.photo-lightbox-dot[aria-pressed="true"] {
+  width: 20px;
+  background: #fff;
+}
+.photo-lightbox-details {
+  min-width: 0;
+  padding: 8px 0;
+}
+.photo-lightbox-title {
+  margin: 0 36px 12px 0;
+  font-size: clamp(1.5rem, 3vw, 2.2rem);
+}
+.photo-lightbox-category {
+  display: inline-block;
+  margin-bottom: 12px;
+  color: var(--accent);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.photo-lightbox-description {
+  margin: 0 0 18px;
+  color: var(--muted);
+}
+.photo-lightbox-tip {
+  margin: 0;
+  padding: 10px 12px;
+  border-left: 3px solid var(--gold);
+  border-radius: 0 8px 8px 0;
+  background: var(--bg);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.photo-lightbox-arrow:focus-visible,
+.photo-lightbox-dot:focus-visible {
+  outline: 2px solid var(--pine);
+  outline-offset: 3px;
+}
+.photo-lightbox-close {
+  position: absolute;
+  top: 8px;
+  right: 12px;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--card) 88%, transparent);
+  color: var(--ink);
+  font-size: 1.8rem;
+  line-height: 1;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  transition:
+    background 0.2s ease,
+    transform 0.2s ease;
+}
+.photo-lightbox-close:hover {
+  background: var(--bg);
+  transform: scale(1.06);
+}
+@media (max-width: 680px) {
+  .photo-lightbox {
+    width: 96vw;
+    padding: 52px 16px 16px;
+  }
+  .photo-lightbox-content {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .photo-lightbox-frame {
+    aspect-ratio: 16 / 10;
+  }
+}
+.card .photo-gallery-arrow {
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  padding: 0;
+  transform: translateY(-50%);
+  border: 0;
+  background: transparent;
+  color: #fff;
+  font-size: 2rem;
+  line-height: 1;
+  text-decoration: none;
+  text-shadow: 0 1px 5px rgba(0, 0, 0, 0.8);
+}
+.card .photo-gallery-arrow.previous {
+  left: 8px;
+}
+.card .photo-gallery-arrow.next {
+  right: 8px;
+}
+.card .photo-gallery-arrow:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.photo-gallery-dots {
+  position: absolute;
+  z-index: 1;
+  right: 0;
+  bottom: 10px;
+  left: 0;
+  display: flex;
+  justify-content: center;
+  gap: 7px;
+}
+.card .photo-gallery-dot {
+  width: 9px;
+  height: 9px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.55);
+  text-decoration: none;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+  transition:
+    width 0.2s ease,
+    background 0.2s ease;
+}
+.card .photo-gallery-dot[aria-pressed="true"] {
+  width: 20px;
+  background: #fff;
+}
+.card .photo-gallery-arrow:focus-visible,
+.card .photo-gallery-dot:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
 }
 .two {
   display: grid;
