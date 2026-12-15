@@ -11,11 +11,11 @@
     </title>
     <meta
       name="claude:search"
-      content="A travel guide website for Baguio City, Philippines, with an interactive illustrated map, a 3-day itinerary, a Google Maps directions navigator, top attractions, food spots, getting-there tips and a FAQ. Styled in pine green and cream. Also known as a Summer Capital of the Philippines tourist guide."
+      content="A travel guide website for Baguio City, Philippines, with an interactive Google Maps embed focused on Baguio City, a 3-day itinerary, Google Maps directions, top attractions, food spots, getting-there tips and a FAQ. Styled in pine green and cream. Also known as a Summer Capital of the Philippines tourist guide."
     />
     <meta
       name="description"
-      content="The Baguio Guide: top things to do in Baguio City, an interactive map, turn-by-turn navigation via Google Maps, how to get there, best time to visit and local tips."
+      content="The Baguio Guide: top things to do in Baguio City, a Google Maps view centered on Baguio, turn-by-turn navigation via Google Maps, how to get there, best time to visit and local tips."
     />
     <link rel="canonical" href="https://thebaguioguide.example/" />
     <meta property="og:title" content="The Baguio Guide" />
@@ -92,296 +92,126 @@
     </header>
 
     <main id="top">
-      <section class="hero-showcase">
-        <div class="hero-background" id="hero-background" aria-hidden="true"></div>
-        <div class="wrap hero">
-          <div class="eyebrow">Baguio City, Benguet, Philippines</div>
-          <h1>Your trusted guide to the Summer Capital</h1>
-          <p>
-            Pine forests, cool mountain air, markets, museums and strawberry taho.
-            Plan your visit with an illustrated map, one-tap Google Maps
-            directions and practical local advice.
-          </p>
-          <p>
-            <a class="btn" href="#map">Open the map</a> &nbsp;
-            <a class="btn alt" href="#places">Browse places</a>
-          </p>
-          <div class="facts">
-            <div class="fact">
-              <b>~1,540 m</b><small>Elevation above sea level</small>
-            </div>
-            <div class="fact">
-              <b>15–23 °C</b><small>Typical year-round range</small>
-            </div>
-            <div class="fact"><b>~250 km</b><small>North of Manila</small></div>
-            <div class="fact">
-              <b>Nov–May</b><small>Driest, best months</small>
-            </div>
+      <div class="wrap hero">
+        <div class="eyebrow">Baguio City, Benguet, Philippines</div>
+        <h1>Your trusted guide to the Summer Capital</h1>
+        <p>
+          Pine forests, cool mountain air, markets, museums and strawberry taho.
+          Plan your visit with an illustrated map, one-tap Google Maps
+          directions and practical local advice.
+        </p>
+        <p>
+          <a class="btn" href="#map">Open the map</a> &nbsp;
+          <a class="btn alt" href="#places">Browse places</a>
+        </p>
+        <div class="facts">
+          <div class="fact">
+            <b>~1,540 m</b><small>Elevation above sea level</small>
           </div>
-          <div class="weather-card" id="weather" aria-live="polite">
-            <div class="weather-main">
-              <span class="weather-icon" id="weather-icon" aria-hidden="true"
-                >⛅</span
-              >
-              <div><small>Live weather in</small><b>Baguio City</b></div>
-            </div>
-            <div class="weather-reading">
-              <strong id="weather-temp">-- °C</strong
-              ><span id="weather-condition">Loading weather…</span>
-            </div>
-            <div class="weather-details">
-              <span
-                ><small>Feels like</small><b id="weather-feels">-- °C</b></span
-              >
-              <span><small>Humidity</small><b id="weather-humidity">--%</b></span>
-              <span><small>Wind</small><b id="weather-wind">-- km/h</b></span>
-            </div>
-            <time class="weather-updated" id="weather-updated"
-              >Checking live conditions…</time
-            >
+          <div class="fact">
+            <b>15–23 °C</b><small>Typical year-round range</small>
+          </div>
+          <div class="fact"><b>~250 km</b><small>North of Manila</small></div>
+          <div class="fact">
+            <b>Nov–May</b><small>Driest, best months</small>
           </div>
         </div>
-        <div
-          class="hero-indicators"
-          id="hero-indicators"
-          aria-hidden="true"
-        ></div>
-      </section>
+        <div class="weather-card" id="weather" aria-live="polite">
+          <div class="weather-main">
+            <span class="weather-icon" id="weather-icon" aria-hidden="true"
+              >⛅</span
+            >
+            <div><small>Live weather in</small><b>Baguio City</b></div>
+          </div>
+          <div class="weather-reading">
+            <strong id="weather-temp">-- °C</strong
+            ><span id="weather-condition">Loading weather…</span>
+          </div>
+          <div class="weather-details">
+            <span
+              ><small>Feels like</small><b id="weather-feels">-- °C</b></span
+            >
+            <span><small>Humidity</small><b id="weather-humidity">--%</b></span>
+            <span><small>Wind</small><b id="weather-wind">-- km/h</b></span>
+          </div>
+          <time class="weather-updated" id="weather-updated"
+            >Checking live conditions…</time
+          >
+        </div>
+      </div>
 
       <section id="map">
         <div class="wrap">
           <h2>Map &amp; navigator</h2>
           <p class="lead">
-            Tap a pin to learn about a place, or choose a start and destination
-            and we’ll open live directions in Google Maps. The map is an
-            illustrated overview, so distances are approximate.
+            Choose a start and destination to preview the route on the map.
+            Pin your current location to use it as the starting point.
           </p>
           <div class="mapgrid">
             <div class="mapbox">
-              <svg
-                id="svg"
-                viewBox="0 0 700 350"
-                preserveAspectRatio="xMidYMid meet"
-                role="img"
-                aria-label="Realistic illustrated map of Baguio City"
-              >
-                <rect
-                  x="0"
-                  y="0"
-                  width="700"
-                  height="350"
-                  rx="8"
-                  fill="#edf1e7"
-                />
-                <defs>
-                  <linearGradient id="mapShade" x1="0" y1="0" x2="1" y2="1">
-                    <stop offset="0" stop-color="#c5d6bb" />
-                    <stop offset=".55" stop-color="#e7eddc" />
-                    <stop offset="1" stop-color="#b8caad" />
-                  </linearGradient>
-                  <pattern
-                    id="pinePattern"
-                    width="24"
-                    height="24"
-                    patternUnits="userSpaceOnUse"
-                  >
-                    <path
-                      d="M12 4l-4 7h3l-5 7h12l-5-7h3z"
-                      fill="#58785b"
-                      opacity=".09"
-                    />
-                    <rect
-                      x="11"
-                      y="18"
-                      width="2"
-                      height="4"
-                      fill="#58785b"
-                      opacity=".07"
-                    />
-                  </pattern>
-                  <filter id="mapShadow">
-                    <feDropShadow
-                      dx="0"
-                      dy="2"
-                      stdDeviation="2"
-                      flood-color="#50614f"
-                      flood-opacity=".16"
-                    />
-                  </filter>
-                </defs>
-                <rect
-                  x="0"
-                  y="0"
-                  width="700"
-                  height="350"
-                  fill="url(#mapShade)"
-                  opacity=".42"
-                />
-                <rect
-                  x="0"
-                  y="0"
-                  width="700"
-                  height="350"
-                  fill="url(#pinePattern)"
-                />
-                <g fill="none" stroke="#91a789" stroke-width="1" opacity=".17">
-                  <path
-                    d="M-20 58C65 18 118 74 171 44S273 2 345 48 468 91 533 47 645 17 724 56"
-                  />
-                  <path
-                    d="M-16 92C60 52 121 108 180 78S285 38 355 82 462 126 540 82 644 52 722 91"
-                  />
-                  <path
-                    d="M-18 284C44 238 112 294 176 264S280 232 347 274 454 312 529 272 640 239 720 280"
-                  />
-                  <path
-                    d="M-20 316C48 268 117 326 187 296S300 266 372 306 472 346 543 305 651 275 722 314"
-                  />
-                  <path d="M72-15C61 47 96 92 135 128S188 228 155 365" />
-                  <path d="M624-15C598 56 631 109 607 159S568 254 602 365" />
-                </g>
-                <g fill="#8aa381" opacity=".12">
-                  <path
-                    d="M0 0h155c-25 42-8 75 28 109S191 175 121 216L0 270z"
-                  />
-                  <path
-                    d="M700 0H553c25 49 17 93-21 125s-15 92 43 133l125 49z"
-                  />
-                  <ellipse cx="303" cy="318" rx="145" ry="47" />
-                  <ellipse cx="145" cy="73" rx="95" ry="48" />
-                </g>
-                <g
-                  fill="none"
-                  stroke="#b0b0a2"
-                  stroke-width="13"
-                  stroke-linecap="round"
-                  opacity=".32"
-                  filter="url(#mapShadow)"
-                >
-                  <path
-                    d="M-20 322C92 292 164 269 272 228S408 205 480 239 617 301 724 284"
-                  />
-                  <path d="M130-20C147 58 203 104 282 145S444 190 468 350" />
-                  <path d="M700 112C592 130 510 149 425 178S340 228 287 350" />
-                </g>
-                <g
-                  fill="none"
-                  stroke="#fbfaf4"
-                  stroke-width="9"
-                  stroke-linecap="round"
-                >
-                  <path
-                    d="M-20 322C92 292 164 269 272 228S408 205 480 239 617 301 724 284"
-                  />
-                  <path d="M130-20C147 58 203 104 282 145S444 190 468 350" />
-                  <path d="M700 112C592 130 510 149 425 178S340 228 287 350" />
-                </g>
-                <g
-                  fill="none"
-                  stroke="#ece8da"
-                  stroke-width="4"
-                  stroke-linecap="round"
-                >
-                  <path d="M376 207L404 197 394 179" />
-                  <path d="M404 197L577 171 682 149" />
-                  <path d="M404 197L543 284" />
-                  <path d="M394 179L213 125" />
-                  <path d="M376 207L52 227" />
-                  <path d="M577 171L516 181" />
-                  <path d="M272 228L376 207" />
-                  <path d="M282 145L404 197" />
-                  <path d="M425 178L394 179" />
-                </g>
-                <g
-                  fill="none"
-                  stroke="#c5ad78"
-                  stroke-width="1.5"
-                  stroke-dasharray="5 5"
-                  opacity=".7"
-                >
-                  <path d="M245 54C300 74 332 91 394 179" />
-                  <path d="M465 37C433 82 459 127 516 181" />
-                  <path d="M606 75C582 106 563 138 577 171" />
-                  <path d="M95 188C140 203 183 216 213 125" />
-                  <path d="M355 306C377 261 390 235 404 197" />
-                </g>
-                <ellipse
-                  cx="386"
-                  cy="214"
-                  rx="24"
-                  ry="9"
-                  fill="#83b1b8"
-                  stroke="#f9faf5"
-                  stroke-width="3"
-                />
-                <g
-                  fill="#52665a"
-                  font-family="Inter,sans-serif"
-                  font-size="8.5"
-                  font-weight="700"
-                  opacity=".78"
-                >
-                  <text x="349" y="324">CAMP JOHN HAY</text>
-                  <text x="454" y="112">NORTH DRIVE</text>
-                  <text x="299" y="163">SESSION ROAD</text>
-                  <text x="213" y="269">BURNHAM PARK</text>
-                  <text x="548" y="334">BUENOS AIRES</text>
-                  <text x="32" y="118">ASIN ROAD</text>
-                  <text x="604" y="137">MINES VIEW</text>
-                </g>
-                <g stroke="#52665a" fill="none" stroke-width="1.8">
-                  <path d="M650 24v28" />
-                  <path d="M650 24l-6 10M650 24l6 10" />
-                </g>
-                <text
-                  x="645"
-                  y="18"
-                  fill="#52665a"
-                  font-family="Inter,sans-serif"
-                  font-size="9"
-                  font-weight="700"
-                >
-                  N
-                </text>
-                <g fill="#3f704d" opacity=".12">
-                  <circle cx="150" cy="60" r="42" />
-                  <circle cx="330" cy="70" r="34" />
-                  <circle cx="610" cy="60" r="44" />
-                  <circle cx="620" cy="290" r="50" />
-                  <circle cx="260" cy="300" r="36" />
-                  <circle cx="82" cy="155" r="28" />
-                </g>
-                <text
-                  x="14"
-                  y="338"
-                  font-size="9"
-                  fill="#52665a"
-                  font-family="Inter,sans-serif"
-                  opacity=".8"
-                >
-                  Illustrated map · not to scale · N ↑
-                </text>
-                <g id="pins"></g>
-              </svg>
+              <iframe
+                src="https://maps.google.com/maps?q=16.4023,120.5960&amp;z=14&amp;output=embed"
+                id="google-map-frame"
+                title="Google Maps map focused on Baguio City"
+                allowfullscreen
+                loading="lazy"
+                referrerpolicy="no-referrer-when-downgrade"
+              ></iframe>
+              <aside class="traffic-legend" aria-label="Traffic color guide">
+                <h3>Traffic color guide</h3>
+                <ul>
+                  <li><span class="traffic-line heavy"></span>Heavy traffic</li>
+                  <li>
+                    <span class="traffic-line moderate"></span>Moderate traffic
+                  </li>
+                  <li>
+                    <span class="traffic-line clear"></span>No traffic ahead
+                  </li>
+                </ul>
+                <p>Live traffic details depend on Google Maps availability.</p>
+                <div class="parking-key" id="parking-key" hidden>
+                  <span class="parking-pin" aria-hidden="true">P</span>
+                  <span>Parking space</span>
+                </div>
+              </aside>
             </div>
             <aside class="panel" aria-label="Navigator">
               <h3>Navigator</h3>
-              <label for="from">From</label>
-              <select id="from"></select>
-              <label for="to">To</label>
-              <select id="to"></select>
-              <label for="mode">Travel mode</label>
-              <select id="mode">
-                <option value="driving">Driving / taxi</option>
-                <option value="walking">Walking</option>
-                <option value="transit">Public transit</option>
-                <option value="two-wheeler">Motorbike</option>
-              </select>
-              <button class="btn" id="go" type="button">
-                Get directions in Google Maps
-              </button>
-              <div class="info" id="info">
-                Select a pin on the map to see details.
+              <div class="navigator-field">
+                <label for="from">From</label>
+                <select id="from"></select>
+              </div>
+              <div class="navigator-field">
+                <label for="to">To</label>
+                <select id="to"></select>
+              </div>
+              <div class="navigator-field">
+                <label for="mode">Travel mode</label>
+                <select id="mode">
+                  <option value="driving">Driving / taxi</option>
+                  <option value="walking">Walking</option>
+                  <option value="transit">Public transit</option>
+                  <option value="two-wheeler">Motorbike</option>
+                </select>
+              </div>
+              <div class="navigator-location">
+                <div class="navigator-actions">
+                  <button class="btn alt" id="locate-me" type="button">
+                    Pin my current location
+                  </button>
+                  <button class="btn" id="find-parking" type="button">
+                    Find Parking Space
+                  </button>
+                </div>
+                <p
+                  class="location-status"
+                  id="location-status"
+                  role="status"
+                  aria-live="polite"
+                >
+                  Choose a place to update the map, or pin your current
+                  location.
+                </p>
               </div>
             </aside>
           </div>
@@ -814,7 +644,7 @@
     <footer>
       <div class="wrap">
         © 2026 The Baguio Guide. Information is for planning purposes; confirm
-        opening hours and fees locally. Map data is illustrative.
+        opening hours and fees locally. Map views are provided by Google Maps.
       </div>
     </footer>
     <button

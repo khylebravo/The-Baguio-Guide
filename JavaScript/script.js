@@ -3,10 +3,6 @@ const places = [
     id: "burnham",
     n: "Burnham Park",
     c: "Nature",
-    x: 376,
-    y: 207,
-    lx: -8,
-    a: "end",
     q: "Burnham Park, Baguio",
     d: "The city’s central park, with a small lake for pedal boats, bike rentals and open lawns.",
     t: "Free entry",
@@ -16,10 +12,6 @@ const places = [
     id: "session",
     n: "Session Road",
     c: "Food & Markets",
-    x: 404,
-    y: 200,
-    lx: 10,
-    a: "start",
     q: "Session Road, Baguio",
     d: "Baguio’s main street for cafés, bookshops, bakeries and people-watching.",
     t: "Best in the evening",
@@ -29,10 +21,6 @@ const places = [
     id: "market",
     n: "City Market",
     c: "Food & Markets",
-    x: 394,
-    y: 179,
-    lx: 10,
-    a: "start",
     q: "Baguio City Market",
     d: "Fresh strawberries, vegetables, local coffee, woven goods and pasalubong.",
     t: "Go early",
@@ -42,11 +30,6 @@ const places = [
     id: "botanical",
     n: "Botanical Garden",
     c: "Nature",
-    x: 516,
-    y: 181,
-    lx: 0,
-    a: "middle",
-    ly: -14,
     q: "Baguio Botanical Garden",
     d: "Landscaped gardens with Igorot village replicas and shaded paths.",
     t: "1–2 hours",
@@ -56,11 +39,6 @@ const places = [
     id: "wright",
     n: "Wright Park & The Mansion",
     c: "Views",
-    x: 577,
-    y: 171,
-    lx: 0,
-    a: "middle",
-    ly: -14,
     q: "Wright Park, Baguio",
     d: "Famous for its pony rides and reflecting pool, facing the presidential summer residence.",
     t: "Photo stop",
@@ -70,10 +48,6 @@ const places = [
     id: "mines",
     n: "Mines View Park",
     c: "Views",
-    x: 682,
-    y: 149,
-    lx: -12,
-    a: "end",
     q: "Mines View Park, Baguio",
     d: "A lookout over the Itogon mountains with souvenir stalls and local snacks.",
     t: "Sunset views",
@@ -83,11 +57,6 @@ const places = [
     id: "johnhay",
     n: "Camp John Hay",
     c: "Nature",
-    x: 543,
-    y: 284,
-    lx: 0,
-    a: "middle",
-    ly: 22,
     q: "Camp John Hay, Baguio",
     d: "Pine forest trails, the Cemetery of Negativism and upscale dining.",
     t: "Half day",
@@ -97,10 +66,6 @@ const places = [
     id: "tamawan",
     n: "Tam-awan Village",
     c: "Culture",
-    x: 213,
-    y: 125,
-    lx: 10,
-    a: "start",
     q: "Tam-awan Village, Baguio",
     d: "A reconstructed Cordillera village with huts, art studios and a gallery.",
     t: "1–2 hours",
@@ -110,11 +75,6 @@ const places = [
     id: "bencab",
     n: "BenCab Museum",
     c: "Culture",
-    x: 52,
-    y: 227,
-    lx: 10,
-    a: "start",
-    ly: -12,
     q: "BenCab Museum, Asin Road, Baguio",
     d: "Contemporary Filipino art and Cordillera artifacts in a hillside setting, with a garden café.",
     t: "2 hours",
@@ -123,8 +83,6 @@ const places = [
 ];
 
 const googleMapsDirections = "https://www.google.com/maps/dir/?api=1";
-const svgNamespace = "http://www.w3.org/2000/svg";
-let selectedPlaceId = null;
 const galleryTimers = new Set();
 const photoLightbox = document.createElement("dialog");
 const photoLightboxContent = document.createElement("div");
@@ -392,7 +350,16 @@ function addOption(select, value, text) {
 
 const fromSelect = $("from");
 const toSelect = $("to");
-addOption(fromSelect, "", "My current location");
+const mapFrame = $("google-map-frame");
+const locationStatus = $("location-status");
+const locateMeButton = $("locate-me");
+const findParkingButton = $("find-parking");
+const parkingKey = $("parking-key");
+const currentLocationOption = "current-location";
+let currentLocation = null;
+let parkingSearchActive = false;
+addOption(fromSelect, "", "Choose a starting point");
+addOption(fromSelect, currentLocationOption, "My current location");
 
 places.forEach((place) => {
   addOption(fromSelect, place.id, place.n);
@@ -401,6 +368,130 @@ places.forEach((place) => {
 
 function findPlace(id) {
   return places.find((place) => place.id === id);
+}
+
+function updateMapForSelection() {
+  parkingSearchActive = false;
+  parkingKey.hidden = true;
+  const destination = findPlace(toSelect.value);
+  if (!destination) return;
+
+  const originPlace = findPlace(fromSelect.value);
+  const origin = originPlace
+    ? originPlace.q
+    : fromSelect.value === currentLocationOption && currentLocation
+      ? `${currentLocation.latitude},${currentLocation.longitude}`
+      : "";
+  const mapUrl = new URL("https://maps.google.com/maps");
+  mapFrame.title = `Google Maps map focused on ${destination.n}`;
+
+  if (origin) {
+    const directionFlags = {
+      driving: "d",
+      walking: "w",
+      transit: "r",
+      "two-wheeler": "d",
+    };
+    mapUrl.searchParams.set("saddr", origin);
+    mapUrl.searchParams.set("daddr", destination.q);
+    mapUrl.searchParams.set(
+      "dirflg",
+      directionFlags[$("mode").value] || "d",
+    );
+  } else {
+    mapUrl.searchParams.set("q", destination.q);
+    mapUrl.searchParams.set("z", "15");
+  }
+
+  mapUrl.searchParams.set("output", "embed");
+  mapFrame.src = mapUrl.toString();
+
+  if (origin) {
+    locationStatus.textContent = `Showing directions to ${destination.n}.`;
+  } else if (fromSelect.value === currentLocationOption) {
+    locationStatus.textContent =
+      "Allow location access to show directions from your current location.";
+  } else {
+    locationStatus.textContent = `Map centered on ${destination.n}. Choose your starting point or pin your current location.`;
+  }
+}
+
+function findParkingSpaces() {
+  const destination = findPlace(toSelect.value);
+  if (!destination) {
+    locationStatus.textContent =
+      "Choose a destination before searching for nearby parking.";
+    return;
+  }
+
+  const mapUrl = new URL("https://maps.google.com/maps");
+  mapUrl.searchParams.set(
+    "q",
+    currentLocation
+      ? "parking near Baguio City"
+      : `parking near ${destination.q}`,
+  );
+  if (currentLocation) {
+    mapUrl.searchParams.set(
+      "ll",
+      `${currentLocation.latitude},${currentLocation.longitude}`,
+    );
+  }
+  mapUrl.searchParams.set("z", "15");
+  mapUrl.searchParams.set("output", "embed");
+  mapFrame.title = currentLocation
+    ? "Google Maps parking spaces around Baguio City, centered near your current location"
+    : `Google Maps parking spaces near ${destination.n}`;
+  mapFrame.src = mapUrl.toString();
+  parkingSearchActive = true;
+  parkingKey.hidden = false;
+  locationStatus.textContent = currentLocation
+    ? `Showing parking around Baguio City, centered near your current location. Your route destination remains ${destination.n}; select a pin for directions.`
+    : `Showing parking near ${destination.n}. Select a pin on the map to open its directions.`;
+  mapFrame.scrollIntoView({ behavior: "smooth", block: "center" });
+}
+
+function pinCurrentLocation() {
+  if (!navigator.geolocation) {
+    locationStatus.textContent =
+      "Location access is unavailable in this browser. Use an HTTPS page and a supported browser.";
+    return;
+  }
+
+  locateMeButton.disabled = true;
+  locationStatus.textContent = "Requesting permission to find your location…";
+  navigator.geolocation.getCurrentPosition(
+    (position) => {
+      currentLocation = {
+        latitude: position.coords.latitude,
+        longitude: position.coords.longitude,
+      };
+      fromSelect.value = currentLocationOption;
+      locateMeButton.disabled = false;
+      const destination = findPlace(toSelect.value);
+      if (parkingSearchActive && destination) {
+        findParkingSpaces();
+        locationStatus.textContent =
+          `Parking pins remain visible around Baguio, centered near your location. Your route destination remains ${destination.n}.`;
+      } else {
+        updateMapForSelection();
+        locationStatus.textContent =
+          "Your current location is pinned, and the map route is updated.";
+      }
+    },
+    (error) => {
+      locateMeButton.disabled = false;
+      const errorMessages = {
+        1: "Location permission was denied. Allow location access in your browser and try again.",
+        2: "Your location could not be determined. Check that location services are enabled.",
+        3: "The location request timed out. Try again.",
+      };
+      locationStatus.textContent =
+        errorMessages[error.code] ||
+        "Unable to determine your location. Please try again.";
+    },
+    { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
+  );
 }
 
 function createPhotoGallery(place) {
@@ -537,66 +628,21 @@ function pickPlace(id) {
   const place = findPlace(id);
   if (!place) return;
 
-  selectedPlaceId = id;
   toSelect.value = id;
-  document.querySelectorAll(".mk").forEach((marker) => {
-    marker.classList.toggle("on", marker.dataset.id === id);
-  });
-  $("info").innerHTML =
-    `<b>${place.n}</b><br>${place.d}<br><em>${place.c} · ${place.t}</em>`;
+  updateMapForSelection();
 }
 
-const pins = $("pins");
-places.forEach((place) => {
-  const marker = document.createElementNS(svgNamespace, "g");
-  marker.setAttribute("class", "mk");
-  marker.dataset.id = place.id;
-  marker.setAttribute("tabindex", "0");
-  marker.setAttribute("role", "button");
-  marker.setAttribute("aria-label", place.n);
-
-  const circle = document.createElementNS(svgNamespace, "circle");
-  circle.setAttribute("cx", place.x);
-  circle.setAttribute("cy", place.y);
-  circle.setAttribute("r", 8);
-
-  const label = document.createElementNS(svgNamespace, "text");
-  label.setAttribute("x", place.x + place.lx);
-  label.setAttribute("y", place.y + (place.ly || 4));
-  label.setAttribute("text-anchor", place.a);
-  label.textContent = place.n;
-
-  marker.append(circle, label);
-  marker.addEventListener("click", () => pickPlace(place.id));
-  marker.addEventListener("keydown", (event) => {
-    if (event.key === "Enter" || event.key === " ") {
-      event.preventDefault();
-      pickPlace(place.id);
-    }
-  });
-  pins.appendChild(marker);
-});
-
-function openDirections(fromId, toId, mode) {
-  const destination = findPlace(toId);
-  if (!destination) return;
-
-  let url = `${googleMapsDirections}&destination=${encodeURIComponent(destination.q)}`;
-  if (fromId) {
-    const origin = findPlace(fromId);
-    if (origin) url += `&origin=${encodeURIComponent(origin.q)}`;
-  }
-  url += `&travelmode=${mode === "two-wheeler" ? "two-wheeler" : mode}`;
-  window.open(url, "_blank", "noopener");
-}
-
-$("go").addEventListener("click", () => {
-  if (fromSelect.value === toSelect.value) {
-    $("info").textContent = "Choose a different start and destination.";
+fromSelect.addEventListener("change", () => {
+  if (fromSelect.value === currentLocationOption && !currentLocation) {
+    pinCurrentLocation();
     return;
   }
-  openDirections(fromSelect.value, toSelect.value, $("mode").value);
+  updateMapForSelection();
 });
+toSelect.addEventListener("change", updateMapForSelection);
+$("mode").addEventListener("change", updateMapForSelection);
+locateMeButton.addEventListener("click", pinCurrentLocation);
+findParkingButton.addEventListener("click", findParkingSpaces);
 
 pickPlace("burnham");
 

@@ -371,64 +371,128 @@ section h2 {
 }
 .mapgrid {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(230px, 1fr);
-  gap: 20px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
   margin-top: 20px;
-  align-items: start;
-}
-@media (max-width: 820px) {
-  .mapgrid {
-    grid-template-columns: 1fr;
-    align-items: start;
-  }
 }
 .mapbox {
+  position: relative;
+  min-width: 0;
   width: 100%;
-  height: 340px;
+  height: clamp(380px, 56vw, 680px);
   border: 1px solid #b8c4ad;
+  border-radius: 12px;
   overflow: hidden;
   box-shadow:
     0 10px 30px rgba(53, 74, 57, 0.08),
     inset 0 0 35px rgba(63, 112, 77, 0.04);
 }
-.mapbox svg {
+.mapbox iframe {
+  display: block;
   width: 100%;
   height: 100%;
-  object-fit: contain;
-  display: block;
+  border: 0;
+  border-radius: 12px;
 }
-.mk {
-  cursor: pointer;
+.traffic-legend {
+  position: absolute;
+  z-index: 1;
+  top: 14px;
+  right: 14px;
+  width: min(230px, calc(100% - 28px));
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.16);
+  color: var(--ink);
+  font-size: 0.8rem;
+  pointer-events: none;
 }
-.mk circle {
-  fill: var(--accent);
-  stroke: var(--bg);
-  stroke-width: 2.5;
-  transition: r 0.15s;
+.traffic-legend h3 {
+  margin: 0 0 8px;
+  font-size: 0.95rem;
 }
-.mk:hover circle,
-.mk.on circle {
-  fill: var(--pine);
-  r: 11;
+.traffic-legend ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
-.mk text {
-  font:
-    600 11px Inter,
-    sans-serif;
-  fill: var(--ink);
-  paint-order: stroke;
-  stroke: var(--map);
-  stroke-width: 3px;
+.traffic-legend li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.traffic-line {
+  width: 22px;
+  height: 4px;
+  flex: 0 0 22px;
+  border-radius: 99px;
+}
+.traffic-line.heavy {
+  background: #d93025;
+}
+.traffic-line.moderate {
+  background: #f9ab00;
+}
+.traffic-line.clear {
+  background: #4285f4;
+}
+.traffic-legend p {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 0.7rem;
+  line-height: 1.4;
+}
+.parking-key {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 9px;
+  padding-top: 9px;
+  border-top: 1px solid var(--line);
+  font-weight: 600;
+}
+.parking-key[hidden] {
+  display: none;
+}
+.parking-pin {
+  display: grid;
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  place-items: center;
+  border-radius: 50%;
+  background: #d93025;
+  color: #fff;
+  font-size: 0.7rem;
+  font-weight: 700;
 }
 .panel {
-  height: auto;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: end;
+  gap: 14px 18px;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+}
+.panel h3 {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+.navigator-field {
+  min-width: 0;
 }
 .panel label {
   display: block;
   font-size: 0.8rem;
   font-weight: 600;
   color: var(--muted);
-  margin: 12px 0 4px;
+  margin: 0 0 6px;
   text-transform: uppercase;
   letter-spacing: 0.06em;
 }
@@ -442,20 +506,57 @@ section h2 {
   font: inherit;
 }
 .panel .btn {
-  width: 100%;
-  margin-top: 16px;
+  flex: 0 0 auto;
+  width: auto;
+  margin: 0;
   text-align: center;
 }
-.info {
-  margin-top: 14px;
-  padding-top: 14px;
-  border-top: 1px dashed var(--line);
-  font-size: 0.92rem;
+.navigator-location {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 16px;
+}
+.navigator-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.panel .location-status {
+  min-height: 0;
+  margin: 0;
   color: var(--muted);
+  font-size: 0.85rem;
   flex: 1;
 }
-.info b {
-  color: var(--ink);
+.panel .btn:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+@media (max-width: 640px) {
+  .mapbox {
+    height: 380px;
+  }
+  .panel {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+    padding: 16px;
+  }
+  .panel h3,
+  .navigator-location {
+    grid-column: 1;
+  }
+  .navigator-location {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .navigator-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .navigator-actions .btn {
+    width: 100%;
+  }
 }
 .chips {
   display: flex;
