@@ -1127,11 +1127,74 @@ details p {
   padding: 9px 16px;
   font-size: 0.9rem;
 }
-footer {
-  border-top: 1px solid var(--line);
-  padding: 32px 0;
-  color: var(--muted);
-  font-size: 0.9rem;
+.site-footer {
+  border-top: 4px solid var(--gold);
+  padding: 42px 0 0;
+  background: var(--highland);
+  color: #f7f2df;
+  font-size: 0.92rem;
+}
+.footer-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: clamp(24px, 5vw, 64px);
+  padding-bottom: 34px;
+}
+.footer-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  color: #f7f2df;
+  font:
+    700 1.35rem Fraunces,
+    Georgia,
+    serif;
+  text-decoration: none;
+}
+.footer-brand strong {
+  color: var(--gold);
+}
+.footer-brand-logo {
+  display: block;
+  width: 58px;
+  height: 40px;
+  object-fit: contain;
+}
+.footer-brand-block p,
+.footer-note p {
+  max-width: 42ch;
+  margin: 14px 0 0;
+  color: #dbe4dc;
+}
+.footer-note h2 {
+  margin: 2px 0 14px;
+  color: #f7f2df;
+  font-size: 1.05rem;
+}
+.site-footer a:not(.footer-brand) {
+  color: #e7d8b3;
+  text-decoration: none;
+}
+.site-footer a:hover {
+  color: #fff;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.site-footer a:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 4px;
+  border-radius: 2px;
+}
+.footer-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  border-top: 1px solid rgba(247, 242, 223, 0.2);
+  padding: 17px 0 20px;
+  color: #dbe4dc;
+  font-size: 0.84rem;
 }
 .weather-card {
   display: grid;
@@ -1412,10 +1475,22 @@ footer {
   .culture-story {
     min-height: 220px;
   }
+  .footer-main {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 @media (max-width: 520px) {
   .product-grid {
     grid-template-columns: 1fr;
+  }
+  .footer-main {
+    grid-template-columns: 1fr;
+    gap: 28px;
+  }
+  .footer-bottom {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 8px;
   }
   .product-photo-gallery-heading {
     align-items: flex-start;
