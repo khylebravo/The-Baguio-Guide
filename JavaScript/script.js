@@ -4,6 +4,7 @@ const places = [
     n: "Burnham Park",
     c: "Nature",
     q: "Burnham Park, Baguio",
+    coordinates: [16.4080101, 120.5959849],
     d: "The city’s central park, with a small lake for pedal boats, bike rentals and open lawns.",
     t: "Free entry",
     images: ["Burnham Park.jpg", "Burnham Park 2.jpg"],
@@ -13,6 +14,7 @@ const places = [
     n: "Session Road",
     c: "Food & Markets",
     q: "Session Road, Baguio",
+    coordinates: [16.4125044, 120.5975059],
     d: "Baguio’s main street for cafés, bookshops, bakeries and people-watching.",
     t: "Best in the evening",
     images: ["Session Road.jpg", "Night Market.jpg"],
@@ -22,6 +24,7 @@ const places = [
     n: "City Market",
     c: "Food & Markets",
     q: "Baguio City Market",
+    coordinates: [16.4150735, 120.595043],
     d: "Fresh strawberries, vegetables, local coffee, woven goods and pasalubong.",
     t: "Go early",
     images: ["City Market.jpg"],
@@ -31,6 +34,7 @@ const places = [
     n: "Botanical Garden",
     c: "Nature",
     q: "Baguio Botanical Garden",
+    coordinates: [16.414116, 120.6137807],
     d: "Landscaped gardens with Igorot village replicas and shaded paths.",
     t: "1–2 hours",
     images: ["Botanical Garden.jpg", "Botanical.jpg"],
@@ -40,6 +44,7 @@ const places = [
     n: "Wright Park & The Mansion",
     c: "Views",
     q: "Wright Park, Baguio",
+    coordinates: [16.4151386, 120.6185897],
     d: "Famous for its pony rides and reflecting pool, facing the presidential summer residence.",
     t: "Photo stop",
     images: ["The Mansion.jpg"],
@@ -49,6 +54,7 @@ const places = [
     n: "Mines View Park",
     c: "Views",
     q: "Mines View Park, Baguio",
+    coordinates: [16.4197006, 120.6274987],
     d: "A lookout over the Itogon mountains with souvenir stalls and local snacks.",
     t: "Sunset views",
     images: ["Minesview.jpg", "BG view.jpg"],
@@ -58,6 +64,7 @@ const places = [
     n: "Camp John Hay",
     c: "Nature",
     q: "Camp John Hay, Baguio",
+    coordinates: [16.3994067, 120.6156993],
     d: "Pine forest trails, the Cemetery of Negativism and upscale dining.",
     t: "Half day",
     images: ["Camp John Hay.jpg", "Camp John Hay 2.jpg"],
@@ -67,6 +74,7 @@ const places = [
     n: "Tam-awan Village",
     c: "Culture",
     q: "Tam-awan Village, Baguio",
+    coordinates: [16.4299561, 120.5769083],
     d: "A reconstructed Cordillera village with huts, art studios and a gallery.",
     t: "1–2 hours",
     images: ["Tan-awan.jpg"],
@@ -76,6 +84,7 @@ const places = [
     n: "BenCab Museum",
     c: "Culture",
     q: "BenCab Museum, Asin Road, Baguio",
+    coordinates: [16.4105716, 120.5502959],
     d: "Contemporary Filipino art and Cordillera artifacts in a hillside setting, with a garden café.",
     t: "2 hours",
     images: ["Ben Cab Museum.jpg", "Ben Cab Museum 1.jpg", "Ben cab Museum 2.jpg"],
@@ -281,7 +290,12 @@ function currentTheme() {
 }
 
 function syncThemeToggle() {
-  themeToggle.setAttribute("aria-checked", String(currentTheme() === "dark"));
+  const isDark = currentTheme() === "dark";
+  themeToggle.setAttribute("aria-checked", String(isDark));
+  themeToggle.setAttribute(
+    "aria-label",
+    isDark ? "Switch to light mode" : "Switch to dark mode",
+  );
 }
 
 themeToggle.addEventListener("click", () => {
@@ -305,6 +319,28 @@ if (prefersReducedMotion) {
   heroVideo.pause();
 }
 
+if (!prefersReducedMotion && "IntersectionObserver" in window) {
+  const revealTargets = document.querySelectorAll(
+    "h1, h2, h3, p, a:not(.logo), button, summary, .logo-copy",
+  );
+  const scrollRevealObserver = new IntersectionObserver(
+    (entries, observer) => {
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting) return;
+        entry.target.classList.add("is-visible");
+        observer.unobserve(entry.target);
+      });
+    },
+    { rootMargin: "0px 0px -8% 0px", threshold: 0.08 },
+  );
+
+  revealTargets.forEach((element) => {
+    element.classList.add("scroll-reveal");
+    scrollRevealObserver.observe(element);
+  });
+  document.documentElement.classList.add("motion-ready");
+}
+
 function addOption(select, value, text) {
   const option = document.createElement("option");
   option.value = value;
@@ -314,15 +350,148 @@ function addOption(select, value, text) {
 
 const fromSelect = $("from");
 const toSelect = $("to");
-const mapFrame = $("google-map-frame");
 const locationStatus = $("location-status");
 const locateMeButton = $("locate-me");
 const findParkingButton = $("find-parking");
-const parkingKey = $("parking-key");
 const parkingNav = $("parking-nav");
+const mapCategoryButtons = [...document.querySelectorAll("[data-map-category]")];
+const mapViewTitle = $("map-view-title");
+const mapViewStatus = $("map-view-status");
 const currentLocationOption = "current-location";
 let currentLocation = null;
-let parkingSearchActive = false;
+const mapElement = $("interactive-map");
+const mapAvailable = Boolean(window.L && mapElement);
+const map = mapAvailable
+  ? L.map(mapElement, {
+      zoomControl: false,
+      scrollWheelZoom: false,
+      doubleClickZoom: false,
+      touchZoom: false,
+      boxZoom: false,
+      keyboard: false,
+    }).setView([16.409, 120.598], 13)
+  : null;
+const mapTiles = map
+  ? L.tileLayer(
+      "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
+      {
+      maxZoom: 19,
+        attribution:
+          'Tiles: <a href="https://goto.arcgisonline.com/maps/World_Street_Map">Esri World Street Map</a>; Sources: Esri, HERE, Garmin, USGS, Intermap, INCREMENT P, NRCan, Esri Japan, METI, Esri China (Hong Kong), Esri Korea, Esri (Thailand), NGCC, &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, and the GIS User Community',
+      },
+    ).addTo(map)
+  : null;
+function makeHoldZoomButton(direction, label) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = label;
+  button.title = `Press and hold to zoom ${direction > 0 ? "in" : "out"}`;
+  button.setAttribute(
+    "aria-label",
+    `Press and hold to zoom ${direction > 0 ? "in" : "out"}`,
+  );
+  let holdTimer = null;
+  let repeatTimer = null;
+
+  function stopZoom() {
+    if (holdTimer !== null) {
+      window.clearTimeout(holdTimer);
+      holdTimer = null;
+    }
+    if (repeatTimer !== null) {
+      window.clearInterval(repeatTimer);
+      repeatTimer = null;
+    }
+  }
+
+  function zoomStep() {
+    const zoom = map.getZoom();
+    if (
+      (direction > 0 && zoom >= map.getMaxZoom()) ||
+      (direction < 0 && zoom <= map.getMinZoom())
+    ) {
+      stopZoom();
+      return;
+    }
+    map.setZoom(zoom + direction);
+  }
+
+  function startZoom(event) {
+    if (event.type === "pointerdown" && event.button !== 0) return;
+    event.preventDefault();
+    if (holdTimer !== null || repeatTimer !== null) return;
+    holdTimer = window.setTimeout(() => {
+      holdTimer = null;
+      zoomStep();
+      repeatTimer = window.setInterval(zoomStep, 250);
+    }, 350);
+  }
+
+  button.addEventListener("pointerdown", startZoom);
+  button.addEventListener("pointerup", stopZoom);
+  button.addEventListener("pointercancel", stopZoom);
+  button.addEventListener("pointerleave", stopZoom);
+  button.addEventListener("keydown", (event) => {
+    if (event.key === " " || event.key === "Enter") startZoom(event);
+  });
+  button.addEventListener("keyup", stopZoom);
+  button.addEventListener("blur", stopZoom);
+  button.addEventListener("click", (event) => event.preventDefault());
+  window.addEventListener("blur", stopZoom);
+  return button;
+}
+
+if (map) {
+  const zoomControl = L.control({ position: "topleft" });
+  zoomControl.onAdd = () => {
+    const container = L.DomUtil.create(
+      "div",
+      "leaflet-bar leaflet-control map-hold-zoom",
+    );
+    container.append(
+      makeHoldZoomButton(1, "+"),
+      makeHoldZoomButton(-1, "−"),
+    );
+    L.DomEvent.disableClickPropagation(container);
+    L.DomEvent.disableScrollPropagation(container);
+    return container;
+  };
+  zoomControl.addTo(map);
+
+  let leftMouseButtonDown = false;
+  window.addEventListener("mousedown", (event) => {
+    if (event.button === 0) leftMouseButtonDown = true;
+  });
+  window.addEventListener("mouseup", (event) => {
+    if (event.button === 0) leftMouseButtonDown = false;
+  });
+  window.addEventListener("blur", () => {
+    leftMouseButtonDown = false;
+  });
+  mapElement.addEventListener(
+    "wheel",
+    (event) => {
+      if (!leftMouseButtonDown || event.deltaY === 0) return;
+      event.preventDefault();
+      map.setZoomAround(
+        map.mouseEventToContainerPoint(event),
+        map.getZoom() + (event.deltaY < 0 ? 1 : -1),
+      );
+    },
+    { passive: false },
+  );
+}
+const routeLineLayer = map ? L.layerGroup().addTo(map) : null;
+const routeEndpointLayer = map ? L.layerGroup().addTo(map) : null;
+const itineraryLayer = map ? L.layerGroup().addTo(map) : null;
+const itineraryRouteLayer = map ? L.layerGroup().addTo(map) : null;
+let routeSignature = "";
+let routeRequestId = 0;
+let routeRequestController = null;
+let itineraryRequestId = 0;
+let itineraryRouteController = null;
+let currentRouteMessage = "";
+
 addOption(fromSelect, "", "Choose a starting point");
 addOption(fromSelect, currentLocationOption, "My current location");
 
@@ -330,96 +499,410 @@ places.forEach((place) => {
   addOption(fromSelect, place.id, place.n);
   addOption(toSelect, place.id, place.n);
 });
+fromSelect.value = places[0].id;
+toSelect.value = "mines";
 
 function findPlace(id) {
   return places.find((place) => place.id === id);
 }
 
-function updateMapForSelection() {
-  parkingSearchActive = false;
-  parkingKey.hidden = true;
-  const destination = findPlace(toSelect.value);
-  if (!destination) return;
+const mapSearchCategories = {
+  parking: {
+    label: "Parking",
+    query: "parking Baguio",
+    icon: "P",
+    iconClass: "parking",
+    values: ["parking", "motorcycle_parking"],
+  },
+  food: {
+    label: "Restaurants",
+    query: "restaurant Baguio",
+    icon: "R",
+    iconClass: "food",
+    values: ["restaurant", "cafe", "fast_food", "food_court"],
+  },
+  fuel: {
+    label: "Gas stations",
+    query: "gas station Baguio",
+    icon: "F",
+    iconClass: "fuel",
+    values: ["fuel"],
+  },
+};
 
-  const originPlace = findPlace(fromSelect.value);
-  const origin = originPlace
-    ? originPlace.q
-    : fromSelect.value === currentLocationOption && currentLocation
-      ? `${currentLocation.latitude},${currentLocation.longitude}`
-      : "";
-  const mapUrl = new URL("https://maps.google.com/maps");
-  mapFrame.title = `Google Maps map focused on ${destination.n}`;
+const activeMapCategories = new Set();
+const poiCache = new Map();
+const poiFailures = new Set();
+const poiRequests = new Map();
+const poiLayers = new Map();
+Object.keys(mapSearchCategories).forEach((category) => {
+  poiLayers.set(category, map ? L.layerGroup() : null);
+});
 
-  if (origin) {
-    const directionFlags = {
-      driving: "d",
-      walking: "w",
-      transit: "r",
-      "two-wheeler": "d",
-    };
-    mapUrl.searchParams.set("saddr", origin);
-    mapUrl.searchParams.set("daddr", destination.q);
-    mapUrl.searchParams.set(
-      "dirflg",
-      directionFlags[$("mode").value] || "d",
-    );
-  } else {
-    mapUrl.searchParams.set("q", destination.q);
-    mapUrl.searchParams.set("z", "15");
-  }
-
-  mapUrl.searchParams.set("output", "embed");
-  mapFrame.src = mapUrl.toString();
-
-  if (origin) {
-    locationStatus.textContent = `Showing directions to ${destination.n}.`;
-  } else if (fromSelect.value === currentLocationOption) {
-    locationStatus.textContent =
-      "Allow location access to show directions from your current location.";
-  } else {
-    locationStatus.textContent = `Map centered on ${destination.n}. Choose your starting point or pin your current location.`;
-  }
-}
-
-function findParkingSpaces() {
-  const destination = findPlace(toSelect.value);
-  if (!destination) {
-    locationStatus.textContent =
-      "Choose a destination before searching for nearby parking.";
+function renderMapStatus() {
+  if (!mapAvailable) {
+    mapViewTitle.textContent = "Map unavailable";
+    mapViewStatus.textContent =
+      "The interactive map failed to load. Check your connection and refresh the page.";
+    locationStatus.textContent = mapViewStatus.textContent;
     return;
   }
 
-  const mapUrl = new URL("https://maps.google.com/maps");
-  mapUrl.searchParams.set(
-    "q",
-    currentLocation
-      ? "parking near Baguio City"
-      : `parking near ${destination.q}`,
-  );
-  if (currentLocation) {
-    mapUrl.searchParams.set(
-      "ll",
-      `${currentLocation.latitude},${currentLocation.longitude}`,
-    );
-  }
-  mapUrl.searchParams.set("z", "15");
-  mapUrl.searchParams.set("output", "embed");
-  mapFrame.title = currentLocation
-    ? "Google Maps parking spaces around Baguio City, centered near your current location"
-    : `Google Maps parking spaces near ${destination.n}`;
-  mapFrame.src = mapUrl.toString();
-  parkingSearchActive = true;
-  parkingKey.hidden = false;
-  locationStatus.textContent = currentLocation
-    ? `Showing parking around Baguio City, centered near your current location. Your route destination remains ${destination.n}; select a pin for directions.`
-    : `Showing parking near ${destination.n}. Select a pin on the map to open its directions.`;
-  mapFrame.scrollIntoView({ behavior: "smooth", block: "center" });
+  const categoryMessages = [...activeMapCategories].map((category) => {
+    const config = mapSearchCategories[category];
+    if (poiFailures.has(category)) {
+      return `${config.label} pins could not be loaded.`;
+    }
+    if (!poiCache.has(category)) {
+      return `Loading ${config.label.toLowerCase()} pins…`;
+    }
+    const count = poiCache.get(category).length;
+    return `${count} ${config.label.toLowerCase()} pins shown.`;
+  });
+  const status = [currentRouteMessage, ...categoryMessages]
+    .filter(Boolean)
+    .join(" ");
+  mapViewStatus.textContent = status;
+  locationStatus.textContent = status;
 }
 
-function pinCurrentLocation() {
+function updateMapLayerButtons() {
+  mapCategoryButtons.forEach((button) => {
+    button.setAttribute(
+      "aria-pressed",
+      String(
+        button.dataset.mapCategory === "route"
+          ? activeMapCategories.size === 0
+          : activeMapCategories.has(button.dataset.mapCategory),
+      ),
+    );
+  });
+}
+
+function makeRouteIcon(label, end) {
+  return L.divIcon({
+    className: "route-div-icon",
+    html: `<span class="route-marker route-marker-${end ? "end" : "start"}"><span>${label}</span></span>`,
+    iconSize: [32, 32],
+    iconAnchor: [16, 16],
+  });
+}
+
+function makePoiIcon(category) {
+  const config = mapSearchCategories[category];
+  return L.divIcon({
+    className: "poi-div-icon",
+    html: `<span class="poi-marker ${config.iconClass}">${config.icon}</span>`,
+    iconSize: [26, 26],
+    iconAnchor: [13, 13],
+  });
+}
+
+function makePoiPopup(feature, category) {
+  const properties = feature.properties || {};
+  const popup = document.createElement("div");
+  const name = document.createElement("strong");
+  name.textContent = properties.name || mapSearchCategories[category].label;
+  popup.appendChild(name);
+
+  const address = [
+    properties.housenumber,
+    properties.street,
+    properties.locality,
+    properties.city,
+  ]
+    .filter(Boolean)
+    .join(", ");
+  if (address) {
+    const details = document.createElement("div");
+    details.textContent = address;
+    popup.appendChild(details);
+  }
+  return popup;
+}
+
+function renderPoiCategory(category) {
+  const layer = poiLayers.get(category);
+  if (!layer) return;
+  layer.clearLayers();
+  const config = mapSearchCategories[category];
+
+  (poiCache.get(category) || []).forEach((feature) => {
+    const coordinates = feature.geometry && feature.geometry.coordinates;
+    if (!Array.isArray(coordinates) || coordinates.length < 2) return;
+    const [longitude, latitude] = coordinates;
+    const name = feature.properties && feature.properties.name;
+    L.marker([latitude, longitude], {
+      icon: makePoiIcon(category),
+      title: name || config.label,
+      alt: name || config.label,
+    })
+      .bindPopup(makePoiPopup(feature, category))
+      .addTo(layer);
+  });
+  if (activeMapCategories.has(category)) layer.addTo(map);
+}
+
+async function loadPoiCategory(category) {
+  if (!map || poiCache.has(category) || poiRequests.has(category)) {
+    if (poiCache.has(category)) renderPoiCategory(category);
+    return;
+  }
+
+  const config = mapSearchCategories[category];
+  const controller = new AbortController();
+  poiRequests.set(category, controller);
+  const timeout = window.setTimeout(() => controller.abort(), 15000);
+  renderMapStatus();
+
+  try {
+    const params = new URLSearchParams({
+      q: config.query,
+      limit: "100",
+      lat: "16.41",
+      lon: "120.60",
+      bbox: "120.50,16.33,120.68,16.52",
+    });
+    const response = await fetch(
+      `https://photon.komoot.io/api/?${params.toString()}`,
+      { signal: controller.signal },
+    );
+    if (!response.ok) {
+      throw new Error(`Place search returned HTTP ${response.status}`);
+    }
+
+    const result = await response.json();
+    if (!Array.isArray(result.features)) {
+      throw new Error("Place search returned an invalid response");
+    }
+    const categoryValues = new Set(config.values);
+    const features = result.features.filter((feature) => {
+      const properties = feature.properties || {};
+      const coordinates = feature.geometry && feature.geometry.coordinates;
+      if (
+        properties.osm_key !== "amenity" ||
+        !categoryValues.has(properties.osm_value) ||
+        !Array.isArray(coordinates) ||
+        coordinates.length < 2
+      ) {
+        return false;
+      }
+      const [longitude, latitude] = coordinates;
+      return (
+        latitude >= 16.33 &&
+        latitude <= 16.52 &&
+        longitude >= 120.5 &&
+        longitude <= 120.68
+      );
+    });
+
+    poiCache.set(category, features);
+    poiFailures.delete(category);
+    renderPoiCategory(category);
+  } catch (error) {
+    if (!controller.signal.aborted) {
+      console.error(`Failed to load ${config.label.toLowerCase()} pins`, error);
+    } else {
+      console.error(`Timed out loading ${config.label.toLowerCase()} pins`);
+    }
+    poiFailures.add(category);
+  } finally {
+    window.clearTimeout(timeout);
+    if (poiRequests.get(category) === controller) {
+      poiRequests.delete(category);
+    }
+    renderMapStatus();
+  }
+}
+
+function showMapCategory(category) {
+  if (category === "route") {
+    activeMapCategories.clear();
+    poiLayers.forEach((layer) => {
+      if (layer && map && map.hasLayer(layer)) map.removeLayer(layer);
+    });
+    if (currentRouteMessage.startsWith("The route could not")) {
+      routeSignature = "";
+    }
+    updateMapForSelection();
+  } else if (mapSearchCategories[category]) {
+    if (activeMapCategories.has(category)) {
+      activeMapCategories.delete(category);
+      if (map && poiLayers.get(category)) map.removeLayer(poiLayers.get(category));
+    } else {
+      activeMapCategories.add(category);
+      if (poiCache.has(category)) {
+        renderPoiCategory(category);
+      } else {
+        loadPoiCategory(category);
+      }
+    }
+  } else {
+    return;
+  }
+  updateMapLayerButtons();
+  renderMapStatus();
+}
+
+function showParkingCategory() {
+  if (!activeMapCategories.has("parking")) showMapCategory("parking");
+}
+
+async function fetchRoute(originCoordinates, destination, originName, mode, requestId) {
+  const profile = mode === "walking" ? "routed-foot" : "routed-car";
+  const start = `${originCoordinates[1]},${originCoordinates[0]}`;
+  const end = `${destination.coordinates[1]},${destination.coordinates[0]}`;
+  const url =
+    `https://routing.openstreetmap.de/${profile}/route/v1/driving/` +
+    `${start};${end}?overview=full&geometries=geojson&steps=false`;
+  const controller = new AbortController();
+  routeRequestController = controller;
+  const timeout = window.setTimeout(() => controller.abort(), 20000);
+
+  try {
+    const response = await fetch(url, { signal: controller.signal });
+    if (!response.ok) {
+      throw new Error(`Route service returned HTTP ${response.status}`);
+    }
+    const result = await response.json();
+    const route = result.routes && result.routes[0];
+    const coordinates =
+      route && route.geometry && route.geometry.coordinates;
+    if (result.code !== "Ok" || !Array.isArray(coordinates) || !coordinates.length) {
+      throw new Error("No route was returned for these stops");
+    }
+    if (requestId !== routeRequestId) return;
+
+    const path = coordinates.map(([longitude, latitude]) => [
+      latitude,
+      longitude,
+    ]);
+    const routeLine = L.polyline(path, {
+      color: "#315f9b",
+      weight: 5,
+      opacity: 0.9,
+      lineJoin: "round",
+    }).addTo(routeLineLayer);
+    map.fitBounds(routeLine.getBounds().pad(0.12), {
+      padding: [24, 24],
+      maxZoom: 15,
+    });
+    currentRouteMessage = `Route ready: ${originName} to ${destination.n}.`;
+  } catch (error) {
+    if (requestId !== routeRequestId) return;
+    console.error("Failed to calculate the route", error);
+    currentRouteMessage =
+      "The route could not be calculated. Check your connection and try again.";
+  } finally {
+    window.clearTimeout(timeout);
+    if (routeRequestController === controller) routeRequestController = null;
+    if (requestId === routeRequestId) renderMapStatus();
+  }
+}
+
+function updateMapForSelection() {
+  if (itineraryRequestId > 0) {
+    itineraryRequestId += 1;
+    if (itineraryRouteController) itineraryRouteController.abort();
+    itineraryRouteController = null;
+  }
+  if (itineraryLayer) itineraryLayer.clearLayers();
+  if (itineraryRouteLayer) itineraryRouteLayer.clearLayers();
+  const destination = findPlace(toSelect.value);
+  if (!destination) return;
+  if (!mapAvailable) {
+    renderMapStatus();
+    return;
+  }
+
+  const originPlace = findPlace(fromSelect.value);
+  const originCoordinates =
+    fromSelect.value === currentLocationOption && currentLocation
+      ? [currentLocation.latitude, currentLocation.longitude]
+      : originPlace
+        ? originPlace.coordinates
+        : null;
+  const originName = originPlace
+    ? originPlace.n
+    : originCoordinates
+      ? "My current location"
+      : "Baguio City";
+  const mode = $("mode").value;
+  mapViewTitle.textContent = originCoordinates
+    ? `${originName} to ${destination.n}`
+    : "Baguio City map";
+  mapElement.setAttribute(
+    "aria-label",
+    `Map showing the route from ${originName} to ${destination.n} and selected place pins`,
+  );
+
+  const nextSignature = JSON.stringify({
+    originCoordinates,
+    destination: destination.coordinates,
+    mode,
+  });
+  if (nextSignature === routeSignature) {
+    renderMapStatus();
+    return;
+  }
+  routeSignature = nextSignature;
+  routeRequestId += 1;
+  const requestId = routeRequestId;
+  if (routeRequestController) routeRequestController.abort();
+  routeLineLayer.clearLayers();
+  routeEndpointLayer.clearLayers();
+
+  if (destination.coordinates) {
+    L.marker(destination.coordinates, {
+      icon: makeRouteIcon("B", true),
+      title: `Destination: ${destination.n}`,
+      alt: `Destination: ${destination.n}`,
+    }).addTo(routeEndpointLayer);
+  }
+  if (originCoordinates) {
+    L.marker(originCoordinates, {
+      icon: makeRouteIcon("A", false),
+      title: `Starting point: ${originName}`,
+      alt: `Starting point: ${originName}`,
+    }).addTo(routeEndpointLayer);
+  }
+
+  if (!originCoordinates) {
+    currentRouteMessage = `Choose a first stop to show a route to ${destination.n}.`;
+    if (map && destination.coordinates) map.setView(destination.coordinates, 13);
+  } else if (mode === "transit") {
+    currentRouteMessage =
+      "Public transit routing is not available in this map. Choose driving or walking.";
+    map.setView(destination.coordinates, 13);
+  } else {
+    currentRouteMessage = `Calculating route from ${originName} to ${destination.n}…`;
+    map.setView(destination.coordinates, 13);
+    fetchRoute(
+      originCoordinates,
+      destination,
+      originName,
+      mode,
+      requestId,
+    );
+  }
+  renderMapStatus();
+}
+
+if (map) {
+  mapTiles.on("tileerror", (event) => {
+    console.error("A Baguio map tile failed to load", event);
+  });
+} else {
+  currentRouteMessage =
+    "The interactive map failed to load. Check your connection and refresh the page.";
+}
+
+function pinCurrentLocation(onLocated, onFailure) {
   if (!navigator.geolocation) {
-    locationStatus.textContent =
+    const message =
       "Location access is unavailable in this browser. Use an HTTPS page and a supported browser.";
+    locationStatus.textContent = message;
+    if (onFailure) onFailure(message);
     return;
   }
 
@@ -433,16 +916,11 @@ function pinCurrentLocation() {
       };
       fromSelect.value = currentLocationOption;
       locateMeButton.disabled = false;
-      const destination = findPlace(toSelect.value);
-      if (parkingSearchActive && destination) {
-        findParkingSpaces();
-        locationStatus.textContent =
-          `Parking pins remain visible around Baguio, centered near your location. Your route destination remains ${destination.n}.`;
-      } else {
-        updateMapForSelection();
-        locationStatus.textContent =
-          "Your current location is pinned, and the map route is updated.";
+      if (onLocated) {
+        onLocated(currentLocation);
+        return;
       }
+      updateMapForSelection();
     },
     (error) => {
       locateMeButton.disabled = false;
@@ -451,11 +929,216 @@ function pinCurrentLocation() {
         2: "Your location could not be determined. Check that location services are enabled.",
         3: "The location request timed out. Try again.",
       };
-      locationStatus.textContent =
+      const message =
         errorMessages[error.code] ||
         "Unable to determine your location. Please try again.";
+      locationStatus.textContent = message;
+      if (onFailure) onFailure(message);
     },
     { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
+  );
+}
+
+async function fetchItineraryRoute(
+  stops,
+  locationCoordinates,
+  locationError,
+  requestId,
+) {
+  const routePoints = [
+    ...(locationCoordinates ? [locationCoordinates] : []),
+    ...stops
+      .map((stop) => findPlace(stop.placeId))
+      .filter((place) => place && place.coordinates)
+      .map((place) => place.coordinates),
+  ];
+  if (routePoints.length < 2) {
+    currentRouteMessage = locationError
+      ? `Your location could not be pinned: ${locationError} Add another stop to show a route.`
+      : "Add another stop to show a driving route.";
+    renderMapStatus();
+    return;
+  }
+
+  const coordinates = routePoints
+    .map(([latitude, longitude]) => `${longitude},${latitude}`)
+    .join(";");
+  const url =
+    "https://routing.openstreetmap.de/routed-car/route/v1/driving/" +
+    `${coordinates}?overview=full&geometries=geojson&steps=false`;
+  const controller = new AbortController();
+  itineraryRouteController = controller;
+  const timeout = window.setTimeout(() => controller.abort(), 20000);
+
+  try {
+    const response = await fetch(url, { signal: controller.signal });
+    if (!response.ok) {
+      throw new Error(`Route service returned HTTP ${response.status}`);
+    }
+    const result = await response.json();
+    const route = result.routes && result.routes[0];
+    const geometry = route && route.geometry && route.geometry.coordinates;
+    if (result.code !== "Ok" || !Array.isArray(geometry) || geometry.length < 2) {
+      throw new Error("No route was returned for the itinerary stops");
+    }
+    if (requestId !== itineraryRequestId) return;
+
+    const path = geometry.map(([longitude, latitude]) => [latitude, longitude]);
+    L.polyline(path, {
+      color: "#fff",
+      weight: 9,
+      opacity: 0.9,
+      lineJoin: "round",
+    }).addTo(itineraryRouteLayer);
+    L.polyline(path, {
+      color: "#315f9b",
+      weight: 5,
+      opacity: 0.95,
+      lineJoin: "round",
+    }).addTo(itineraryRouteLayer);
+    currentRouteMessage =
+      `${locationError ? "Your location could not be pinned. " : ""}` +
+      `Driving route shown through ${stops.length} numbered stops in itinerary order.`;
+  } catch (error) {
+    if (requestId !== itineraryRequestId) return;
+    console.error("Failed to calculate the full-day itinerary route", error);
+    currentRouteMessage =
+      `${locationError ? `Your location could not be pinned: ${locationError} ` : ""}` +
+      "The driving route could not be calculated. Numbered stops still include individual directions.";
+  } finally {
+    window.clearTimeout(timeout);
+    if (itineraryRouteController === controller) {
+      itineraryRouteController = null;
+    }
+    if (requestId === itineraryRequestId) renderMapStatus();
+  }
+}
+
+function showItineraryStops(stops, locationError, requestId) {
+  if (requestId !== itineraryRequestId) return;
+  const bounds = [];
+  const locationCoordinates =
+    !locationError && currentLocation
+      ? [currentLocation.latitude, currentLocation.longitude]
+      : null;
+
+  if (locationCoordinates) {
+    L.marker(locationCoordinates, {
+      icon: L.divIcon({
+        className: "itinerary-div-icon",
+        html: '<span class="itinerary-marker itinerary-marker-location">You</span>',
+        iconSize: [42, 34],
+        iconAnchor: [21, 17],
+      }),
+      title: "Your current location",
+      alt: "Your current location",
+    })
+      .bindPopup("Your current location")
+      .addTo(itineraryLayer);
+    bounds.push(locationCoordinates);
+  }
+
+  stops.forEach((stop, index) => {
+    const place = findPlace(stop.placeId);
+    if (!place || !place.coordinates) return;
+    const marker = L.marker(place.coordinates, {
+      icon: L.divIcon({
+        className: "itinerary-div-icon",
+        html: `<span class="itinerary-marker">${index + 1}</span>`,
+        iconSize: [36, 36],
+        iconAnchor: [18, 18],
+      }),
+      title: `Stop ${index + 1}: ${place.n}`,
+      alt: `Stop ${index + 1}: ${place.n}`,
+      zIndexOffset: 1000 - index,
+    });
+    marker.bindTooltip(`Stop ${index + 1}: ${place.n}`, {
+      permanent: true,
+      direction: "right",
+      offset: [18, 0],
+      opacity: 1,
+      className: "itinerary-stop-label",
+    });
+    const popup = document.createElement("div");
+    const name = document.createElement("strong");
+    name.textContent = `Stop ${index + 1}: ${place.n}`;
+    popup.appendChild(name);
+    if (stop.time) {
+      const time = document.createElement("div");
+      time.textContent = stop.time;
+      popup.appendChild(time);
+    }
+    const previousPlace =
+      index > 0 ? findPlace(stops[index - 1].placeId) : null;
+    const origin = previousPlace
+      ? previousPlace.q
+      : locationCoordinates
+        ? `${locationCoordinates[0]},${locationCoordinates[1]}`
+        : "";
+    const directions = document.createElement("a");
+    directions.href =
+      `${googleMapsDirections}&destination=${encodeURIComponent(place.q)}` +
+      `${origin ? `&origin=${encodeURIComponent(origin)}` : ""}` +
+      "&travelmode=driving";
+    directions.target = "_blank";
+    directions.rel = "noopener noreferrer";
+    directions.textContent = "Driving directions";
+    popup.appendChild(directions);
+    marker.bindPopup(popup).addTo(itineraryLayer);
+    bounds.push(place.coordinates);
+  });
+
+  itineraryRouteLayer.clearLayers();
+  mapViewTitle.textContent = "Full-day itinerary route";
+  mapElement.setAttribute(
+    "aria-label",
+    "Map showing your current location and numbered itinerary stops in visit order",
+  );
+  currentRouteMessage = locationError
+    ? `Your location could not be pinned: ${locationError} Numbered itinerary stops are shown in visit order.`
+    : `Your location is pinned. ${stops.length} itinerary stops are numbered in visit order. Calculating the driving route…`;
+  renderMapStatus();
+  fetchItineraryRoute(stops, locationCoordinates, locationError, requestId);
+
+  if (bounds.length) {
+    window.requestAnimationFrame(() => {
+      map.invalidateSize();
+      map.fitBounds(L.latLngBounds(bounds).pad(0.18), {
+        padding: [24, 24],
+        maxZoom: 14,
+      });
+    });
+  }
+}
+
+function openFullDayRoute(stops) {
+  $("map").scrollIntoView();
+  if (!mapAvailable || !itineraryLayer) {
+    renderMapStatus();
+    return;
+  }
+
+  itineraryRequestId += 1;
+  const requestId = itineraryRequestId;
+  if (itineraryRouteController) itineraryRouteController.abort();
+  itineraryLayer.clearLayers();
+  itineraryRouteLayer.clearLayers();
+  routeRequestId += 1;
+  if (routeRequestController) routeRequestController.abort();
+  routeSignature = "";
+  routeLineLayer.clearLayers();
+  routeEndpointLayer.clearLayers();
+  activeMapCategories.clear();
+  poiLayers.forEach((layer) => {
+    if (layer && map.hasLayer(layer)) map.removeLayer(layer);
+  });
+  updateMapLayerButtons();
+  mapViewTitle.textContent = "Finding your location…";
+  currentRouteMessage = "Pinning your location before adding the itinerary stops…";
+  renderMapStatus();
+  pinCurrentLocation(
+    () => showItineraryStops(stops, null, requestId),
+    (message) => showItineraryStops(stops, message, requestId),
   );
 }
 
@@ -607,14 +1290,19 @@ fromSelect.addEventListener("change", () => {
 toSelect.addEventListener("change", updateMapForSelection);
 $("mode").addEventListener("change", updateMapForSelection);
 locateMeButton.addEventListener("click", pinCurrentLocation);
-findParkingButton.addEventListener("click", findParkingSpaces);
+findParkingButton.addEventListener("click", showParkingCategory);
+mapCategoryButtons.forEach((button) => {
+  button.addEventListener("click", () => {
+    showMapCategory(button.dataset.mapCategory);
+  });
+});
 if (parkingNav) {
   parkingNav.addEventListener("click", () => {
-    window.setTimeout(findParkingSpaces, 0);
+    window.setTimeout(showParkingCategory, 0);
   });
 }
 
-pickPlace("burnham");
+updateMapForSelection();
 
 const categories = ["All", ...new Set(places.map((place) => place.c))];
 const initialPlaceCount = 5;
@@ -957,17 +1645,15 @@ function renderItinerary() {
   const ids = day.stops.map((stop) => stop.placeId);
   const routeLink = $("fullroute");
   if (ids.length) {
-    let routeUrl = `${googleMapsDirections}&origin=${encodeURIComponent(findPlace(ids[0]).q)}&destination=${encodeURIComponent(findPlace(ids[ids.length - 1]).q)}`;
-    const waypoints = ids
-      .slice(1, -1)
-      .map((id) => findPlace(id).q)
-      .join("|");
-    if (waypoints) routeUrl += `&waypoints=${encodeURIComponent(waypoints)}`;
-    routeLink.href = `${routeUrl}&travelmode=driving`;
+    routeLink.href = "#map";
     routeLink.hidden = false;
   } else {
     routeLink.hidden = true;
   }
+  routeLink.onclick = (event) => {
+    event.preventDefault();
+    openFullDayRoute(day.stops);
+  };
 
   const timeline = $("tl");
   timeline.replaceChildren();
@@ -1282,7 +1968,25 @@ function describeWeather(code) {
   return ["Current conditions", "⛅"];
 }
 
+function weatherAnimationType(code) {
+  if (code === 0) return "clear";
+  if (code === 1 || code === 2) return "partly-cloudy";
+  if (code === 3) return "cloudy";
+  if (code === 45 || code === 48) return "fog";
+  if (code >= 51 && code <= 57) return "drizzle";
+  if ((code >= 61 && code <= 67) || (code >= 80 && code <= 82)) return "rain";
+  if ((code >= 71 && code <= 77) || (code >= 85 && code <= 86)) return "snow";
+  if (code >= 95) return "storm";
+  return "cloudy";
+}
+
 async function loadBaguioWeather() {
+  const weatherCard = $("weather");
+  const weatherUpdated = $("weather-updated");
+  weatherCard.classList.add("is-loading");
+  weatherCard.setAttribute("aria-busy", "true");
+  weatherUpdated.textContent = "Updating live conditions…";
+
   try {
     const response = await fetch(weatherUrl);
     if (!response.ok) throw new Error("Weather request failed");
@@ -1294,6 +1998,7 @@ async function loadBaguioWeather() {
     $("weather-temp").textContent = `${Math.round(current.temperature_2m)} °C`;
     $("weather-condition").textContent = condition;
     $("weather-icon").textContent = icon;
+    weatherCard.dataset.weather = weatherAnimationType(current.weather_code);
     $("weather-feels").textContent =
       `${Math.round(current.apparent_temperature)} °C`;
     $("weather-humidity").textContent =
@@ -1302,13 +2007,21 @@ async function loadBaguioWeather() {
       `${Math.round(current.wind_speed_10m)} km/h`;
 
     const updated = new Date(current.time);
-    $("weather-updated").textContent =
+    weatherUpdated.textContent =
       `Updated ${updated.toLocaleTimeString("en-PH", { hour: "numeric", minute: "2-digit" })} · Manila time`;
+    weatherCard.classList.remove("is-updating");
+    void weatherCard.offsetWidth;
+    weatherCard.classList.add("is-updating");
+    window.setTimeout(() => weatherCard.classList.remove("is-updating"), 900);
   } catch (error) {
     $("weather-temp").textContent = "Unavailable";
     $("weather-condition").textContent = "Could not load live weather";
     $("weather-icon").textContent = "—";
-    $("weather-updated").textContent = "Please check your connection";
+    weatherCard.dataset.weather = "cloudy";
+    weatherUpdated.textContent = "Please check your connection";
+  } finally {
+    weatherCard.classList.remove("is-loading");
+    weatherCard.setAttribute("aria-busy", "false");
   }
 }
 
@@ -1696,8 +2409,15 @@ function closeAuth() {
     authReturnFocus.focus();
 }
 
-$("open-login").addEventListener("click", () => openAuth("login"));
-$("open-signup").addEventListener("click", () => openAuth("signup"));
+const accountMenu = document.querySelector(".account-menu");
+function openAuthFromAccount(mode) {
+  accountMenu.open = false;
+  accountMenu.querySelector("summary").focus();
+  openAuth(mode);
+}
+
+$("open-login").addEventListener("click", () => openAuthFromAccount("login"));
+$("open-signup").addEventListener("click", () => openAuthFromAccount("signup"));
 $("auth-close").addEventListener("click", closeAuth);
 $("login-tab").addEventListener("click", () => setAuthMode("login"));
 $("signup-tab").addEventListener("click", () => setAuthMode("signup"));

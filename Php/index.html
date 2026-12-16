@@ -11,11 +11,11 @@
     </title>
     <meta
       name="claude:search"
-      content="A travel guide website for Baguio City, Philippines, with an interactive Google Maps embed, calendar-based itinerary planning for flexible trip lengths, Google Maps directions, top attractions, food spots, getting-there tips and a FAQ. Styled in pine green and cream. Also known as a Summer Capital of the Philippines tourist guide."
+      content="A travel guide website for Baguio City, Philippines, with an interactive route map, parking, restaurant and gas station pins, calendar-based itinerary planning, top attractions, food spots and travel tips."
     />
     <meta
       name="description"
-      content="The Baguio Guide: top things to do in Baguio City, a customizable calendar-based itinerary planner, Google Maps directions, how to get there, best time to visit and local tips."
+      content="The Baguio Guide: top things to do in Baguio City, an interactive route map with parking, restaurant and gas station pins, a customizable itinerary planner and local tips."
     />
     <link rel="icon" type="image/png" href="../Images/logo.png" />
     <link rel="canonical" href="https://thebaguioguide.example/" />
@@ -29,7 +29,12 @@
       href="https://fonts.googleapis.com/css2?family=Fraunces:wght@600;700&family=Inter:wght@400;500;600&display=swap"
       rel="stylesheet"
     />
+    <link
+      rel="stylesheet"
+      href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    />
     <link rel="stylesheet" href="../CSS/styles.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -56,7 +61,10 @@
       <div class="wrap bar">
         <a class="logo" href="#top">
           <img src="../Images/logo.png" alt="" width="40" height="28" />
-          <span class="logo-name">The Baguio <span>Guide</span></span>
+          <span class="logo-copy">
+            <span class="logo-name">The Baguio Guide</span>
+            <span class="logo-tagline">Travel Guide &amp; Local Discoveries</span>
+          </span>
         </a>
         <nav aria-label="Main">
           <a href="#map">Map</a>
@@ -81,17 +89,41 @@
             type="button"
             role="switch"
             aria-checked="false"
-            aria-label="Dark mode"
+            aria-label="Switch to dark mode"
           >
             <span class="theme-toggle-track" aria-hidden="true">
+              <span class="theme-icon theme-icon-sun">☀</span>
+              <span class="theme-icon theme-icon-moon">☾</span>
               <span class="theme-toggle-thumb"></span>
             </span>
-            <span>Dark mode</span>
+            <span class="theme-label">Theme</span>
           </button>
-          <button class="auth-link" id="open-login" type="button">Log in</button
-          ><button class="btn auth-signup" id="open-signup" type="button">
-            Sign up
-          </button>
+          <details class="account-menu">
+            <summary aria-label="Account options" title="Account">
+              <svg
+                class="account-icon"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <circle cx="12" cy="8" r="3.25" />
+                <path d="M5.5 20c.45-3.7 2.8-5.7 6.5-5.7s6.05 2 6.5 5.7" />
+              </svg>
+              <span class="account-label">Account</span>
+            </summary>
+            <div class="account-menu-panel">
+              <button class="account-menu-action" id="open-login" type="button">
+                Log in
+              </button>
+              <button
+                class="account-menu-action account-menu-signup"
+                id="open-signup"
+                type="button"
+              >
+                Sign up
+              </button>
+            </div>
+          </details>
           <span class="auth-account" id="auth-account" hidden></span>
           <button class="auth-link" id="auth-logout" type="button" hidden>
             Log out
@@ -135,24 +167,24 @@
             <a class="btn" href="#map">Open the map</a> &nbsp;
             <a class="btn alt" href="#places">Browse places</a>
           </p>
-          <div class="facts">
-            <div class="fact">
-              <b>~1,540 m</b><small>Elevation above sea level</small>
-            </div>
-            <div class="fact">
-              <b>15–23 °C</b><small>Typical year-round range</small>
-            </div>
-            <div class="fact"><b>~250 km</b><small>North of Manila</small></div>
-            <div class="fact">
-              <b>Nov–May</b><small>Driest, best months</small>
-            </div>
-          </div>
-          <div class="weather-card" id="weather" aria-live="polite">
+          <div
+            class="weather-card is-updating"
+            id="weather"
+            aria-live="polite"
+            aria-busy="true"
+            data-weather="cloudy"
+          >
             <div class="weather-main">
               <span class="weather-icon" id="weather-icon" aria-hidden="true"
                 >⛅</span
               >
-              <div><small>Live weather in</small><b>Baguio City</b></div>
+              <div>
+                <small class="weather-kicker"
+                  ><span class="weather-live-dot" aria-hidden="true"></span>Live
+                  weather</small
+                >
+                <b>Baguio City</b>
+              </div>
             </div>
             <div class="weather-reading">
               <strong id="weather-temp">-- °C</strong
@@ -168,7 +200,7 @@
               <span><small>Wind</small><b id="weather-wind">-- km/h</b></span>
             </div>
             <time class="weather-updated" id="weather-updated"
-              >Checking live conditions…</time
+              >Updating live conditions…</time
             >
           </div>
         </div>
@@ -178,45 +210,80 @@
         <div class="wrap">
           <h2>Map &amp; navigator</h2>
           <p class="lead">
-            Choose a start and destination to preview the route on the map.
-            Pin your current location to use it as the starting point.
+            Plan a clear route between your first and last stop, then search
+            Baguio for parking, food, and fuel.
           </p>
           <div class="mapgrid">
-            <div class="mapbox">
-              <iframe
-                src="https://maps.google.com/maps?q=16.4023,120.5960&amp;z=14&amp;output=embed"
-                id="google-map-frame"
-                title="Google Maps map focused on Baguio City"
-                allowfullscreen
-                loading="lazy"
-                referrerpolicy="no-referrer-when-downgrade"
-              ></iframe>
-              <aside class="traffic-legend" aria-label="Traffic color guide">
-                <h3>Traffic color guide</h3>
-                <ul>
-                  <li><span class="traffic-line heavy"></span>Heavy traffic</li>
-                  <li>
-                    <span class="traffic-line moderate"></span>Moderate traffic
-                  </li>
-                  <li>
-                    <span class="traffic-line clear"></span>No traffic ahead
-                  </li>
-                </ul>
-                <p>Live traffic details depend on Google Maps availability.</p>
-                <div class="parking-key" id="parking-key" hidden>
-                  <span class="parking-pin" aria-hidden="true">P</span>
-                  <span>Parking space</span>
-                </div>
-              </aside>
+            <div class="mapbox" id="mapbox">
+              <div
+                id="interactive-map"
+                role="region"
+                aria-label="Interactive map of Baguio City"
+              ></div>
+            </div>
+            <div class="map-discovery">
+            <div class="map-filters" role="group" aria-label="Map layers">
+                <button
+                  class="map-filter"
+                  type="button"
+                  data-map-category="route"
+                  aria-pressed="true"
+                >
+                Route only
+                </button>
+                <button
+                  class="map-filter"
+                  type="button"
+                  data-map-category="parking"
+                  aria-pressed="false"
+                >
+                  <span class="map-filter-icon parking" aria-hidden="true">P</span>
+                  Parking
+                </button>
+                <button
+                  class="map-filter"
+                  type="button"
+                  data-map-category="food"
+                  aria-pressed="false"
+                >
+                  <span class="map-filter-icon food" aria-hidden="true">R</span>
+                  Restaurants
+                </button>
+                <button
+                  class="map-filter"
+                  type="button"
+                  data-map-category="fuel"
+                  aria-pressed="false"
+                >
+                  <span class="map-filter-icon fuel" aria-hidden="true">F</span>
+                  Gas stations
+                </button>
+              </div>
+              <div class="nearby-heading">
+                <h3 id="map-view-title">Baguio City route</h3>
+              </div>
+              <p
+                class="map-view-status"
+                id="map-view-status"
+                role="status"
+                aria-live="polite"
+              >
+                Your route stays visible when you add place pins.
+              </p>
+              <p class="map-data-note">
+                Add one or more pin types to see them along with your route.
+                Map data © OpenStreetMap contributors; place results by Photon.
+                Selected stops are sent to the routing service to calculate your route.
+              </p>
             </div>
             <aside class="panel" aria-label="Navigator">
               <h3>Navigator</h3>
               <div class="navigator-field">
-                <label for="from">From</label>
+                <label for="from">First stop</label>
                 <select id="from"></select>
               </div>
               <div class="navigator-field">
-                <label for="to">To</label>
+                <label for="to">Last stop</label>
                 <select id="to"></select>
               </div>
               <div class="navigator-field">
@@ -224,7 +291,9 @@
                 <select id="mode">
                   <option value="driving">Driving / taxi</option>
                   <option value="walking">Walking</option>
-                  <option value="transit">Public transit</option>
+                  <option value="transit" disabled>
+                    Public transit (not available)
+                  </option>
                   <option value="two-wheeler">Motorbike</option>
                 </select>
               </div>
@@ -234,7 +303,7 @@
                     Pin my current location
                   </button>
                   <button class="btn" id="find-parking" type="button">
-                    Find Parking Space
+                    Show parking pins
                   </button>
                 </div>
                 <p
@@ -716,9 +785,7 @@
             <a
               class="btn alt"
               id="fullroute"
-              href="#"
-              target="_blank"
-              rel="noopener"
+              href="#map"
               >Open full day route</a
             >
           </div>
@@ -848,11 +915,11 @@
             </p>
           </details>
           <details>
-            <summary>Where does the Google Maps navigator take me?</summary>
+            <summary>How do I view a route and nearby places?</summary>
             <p>
-              It opens Google Maps in a new tab with your chosen destination and
-              mode. Choose “My location” as the start to use your current
-              position.
+              Choose a first and last stop to show a route. Turn on Parking,
+              Restaurants, or Gas stations to add their pins without hiding
+              your route. You can turn on more than one type at a time.
             </p>
           </details>
         </div>
@@ -884,7 +951,10 @@
               Use this guide for trip planning, then confirm opening hours,
               entrance fees and local advisories before you set out.
             </p>
-            <p>Map views and directions are provided by Google Maps.</p>
+            <p>
+              Map searches and turn-by-turn directions are provided by Google
+              Maps.
+            </p>
           </div>
         </div>
         <div class="footer-bottom">

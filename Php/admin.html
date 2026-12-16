@@ -18,20 +18,30 @@
     <div id="mode-banner" class="mode-banner" hidden></div>
     <aside>
       <div class="brand">
-        <span class="brand-mark" aria-hidden="true">BG</span>
+        <span class="brand-mark" aria-hidden="true"><img src="../Images/logo.png" alt=""></span>
         <span class="brand-copy">The Baguio <strong>Guide</strong><small>Admin panel</small></span>
       </div>
       <nav id="nav" aria-label="Admin sections"></nav>
-      <a class="public-site-link" href="index.html"><span aria-hidden="true">↗</span> View public site</a>
-    </aside>
-    <main>
       <div class="admin-topbar">
-        <span class="admin-topbar-title">The Baguio Guide</span>
+        <label class="global-search" for="global-search">
+          <span aria-hidden="true">⌕</span>
+          <input id="global-search" type="search" placeholder="Search places, news…" autocomplete="off">
+        </label>
         <div class="admin-topbar-actions">
-          <span class="admin-status"><i aria-hidden="true"></i> Admin workspace</span>
+          <button class="theme-toggle" id="theme-toggle" type="button" role="switch" aria-checked="false" aria-label="Dark mode">
+            <span class="theme-toggle-track" aria-hidden="true"><span class="theme-toggle-thumb"></span></span>
+            <span>Light / dark</span>
+          </button>
+          <div class="admin-profile">
+            <span class="admin-avatar" aria-hidden="true">AD</span>
+            <span class="admin-profile-copy"><b>Admin</b><small>Workspace</small></span>
+          </div>
           <button class="admin-logout" id="admin-logout" type="button">Log out</button>
         </div>
       </div>
+      <a class="public-site-link" href="index.html"><span aria-hidden="true">↗</span> View public site</a>
+    </aside>
+    <main>
       <div id="view"></div>
     </main>
   </div>
