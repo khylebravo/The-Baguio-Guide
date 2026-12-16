@@ -92,6 +92,10 @@
           ><button class="btn auth-signup" id="open-signup" type="button">
             Sign up
           </button>
+          <span class="auth-account" id="auth-account" hidden></span>
+          <button class="auth-link" id="auth-logout" type="button" hidden>
+            Log out
+          </button>
         </div>
       </div>
     </header>
@@ -1043,7 +1047,28 @@
                 type="text"
                 autocomplete="name"
                 placeholder="Your name"
+                minlength="10"
+                maxlength="50"
+                aria-describedby="auth-name-error"
               />
+              <small class="auth-field-error" id="auth-name-error"></small>
+            </div>
+            <div class="auth-field" id="auth-signup-phone-wrap" hidden>
+              <label for="auth-signup-phone">Mobile number (optional)</label>
+              <input
+                id="auth-signup-phone"
+                name="phone"
+                type="tel"
+                inputmode="numeric"
+                autocomplete="tel"
+                placeholder="09171234567"
+                maxlength="11"
+                aria-describedby="auth-signup-phone-error"
+              />
+              <small
+                class="auth-field-error"
+                id="auth-signup-phone-error"
+              ></small>
             </div>
             <div class="auth-field">
               <label for="auth-email">Email address</label>
@@ -1053,7 +1078,33 @@
                 type="email"
                 autocomplete="email"
                 placeholder="you@example.com"
+                minlength="20"
+                maxlength="50"
+                aria-describedby="auth-email-error"
               />
+              <small class="auth-field-error" id="auth-email-error"></small>
+            </div>
+            <div class="auth-field" id="auth-email-otp-wrap" hidden>
+              <label for="auth-email-otp">Email verification code</label>
+              <div class="otp-input">
+                <input
+                  id="auth-email-otp"
+                  name="email-otp"
+                  type="text"
+                  inputmode="numeric"
+                  autocomplete="one-time-code"
+                  placeholder="Enter verification code"
+                  maxlength="6"
+                  aria-describedby="auth-email-otp-error"
+                />
+                <button class="btn alt" id="email-send-otp" type="button">
+                  Send OTP
+                </button>
+              </div>
+              <small
+                class="auth-field-error"
+                id="auth-email-otp-error"
+              ></small>
             </div>
             <div class="auth-field">
               <label for="auth-password">Password</label>
@@ -1063,7 +1114,11 @@
                 type="password"
                 autocomplete="current-password"
                 placeholder="Enter your password"
+                minlength="8"
+                maxlength="50"
+                aria-describedby="auth-password-error"
               />
+              <small class="auth-field-error" id="auth-password-error"></small>
             </div>
             <label class="auth-terms" id="auth-terms-wrap" hidden
               ><input id="auth-terms" type="checkbox" />
@@ -1083,15 +1138,38 @@
             <div class="auth-field">
               <label for="auth-phone">Mobile number</label>
               <div class="phone-input">
-                <span>+63</span
-                ><input
+                <input
                   id="auth-phone"
                   type="tel"
-                  inputmode="tel"
+                  inputmode="numeric"
                   autocomplete="tel"
-                  placeholder="917 123 4567"
+                  placeholder="09171234567"
+                  maxlength="11"
+                  aria-describedby="auth-phone-error"
                 />
               </div>
+              <small class="auth-field-error" id="auth-phone-error"></small>
+            </div>
+            <div class="auth-field">
+              <label for="auth-sms-otp">SMS verification code</label>
+              <div class="otp-input">
+                <input
+                  id="auth-sms-otp"
+                  type="text"
+                  inputmode="numeric"
+                  autocomplete="one-time-code"
+                  placeholder="Enter verification code"
+                  maxlength="6"
+                  aria-describedby="auth-sms-otp-error"
+                />
+                <button class="btn alt" id="sms-send-otp" type="button">
+                  Send OTP
+                </button>
+              </div>
+              <small
+                class="auth-field-error"
+                id="auth-sms-otp-error"
+              ></small>
             </div>
             <p
               class="auth-message"
@@ -1099,10 +1177,10 @@
               role="status"
               aria-live="polite"
             >
-              SMS verification needs to be connected before you can sign in.
+              Request a code to sign in to an existing account.
             </p>
             <button class="btn auth-submit" id="sms-continue" type="button">
-              Continue with SMS
+              Verify OTP
             </button>
             <button class="auth-back" id="sms-back" type="button">
               ← Back to sign in options

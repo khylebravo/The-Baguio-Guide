@@ -2012,6 +2012,13 @@ details p {
   background: color-mix(in srgb, var(--pine) 8%, transparent);
   color: var(--pine);
 }
+.auth-account {
+  max-width: 20ch;
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 0.82rem;
+  text-overflow: ellipsis;
+}
 .auth-signup {
   padding: 9px 14px;
   border-radius: 8px;
@@ -2313,9 +2320,38 @@ details p {
   border-color: var(--pine);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--pine) 16%, transparent);
 }
+.auth-field input.is-invalid {
+  border-color: #c62828;
+  box-shadow: 0 0 0 3px rgba(198, 40, 40, 0.14);
+}
 .auth-field input::placeholder {
   color: var(--muted);
   opacity: 0.72;
+}
+.auth-field-error {
+  display: block;
+  margin-top: 5px;
+  color: #c62828;
+  font-size: 0.75rem;
+  line-height: 1.35;
+}
+.auth-field-error:empty {
+  display: none;
+}
+.otp-input {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+}
+.otp-input input {
+  flex: 1;
+  min-width: 0;
+}
+.otp-input button {
+  flex-shrink: 0;
+  padding: 10px 12px;
+  font-size: 0.82rem;
+  white-space: nowrap;
 }
 .auth-terms {
   display: flex;

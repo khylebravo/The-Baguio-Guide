@@ -1475,14 +1475,161 @@ const authDialog = authOverlay.querySelector(".auth-dialog");
 const authForm = $("auth-form");
 const authMessage = $("auth-message");
 const authSms = $("auth-sms");
+const authAccount = $("auth-account");
 const authSwitch = $("auth-switch");
 const authSwitchButton = authSwitch.querySelector("button");
+const authApiHost =
+  window.location.hostname === "localhost" ? "localhost" : "127.0.0.1";
+const AUTH_API_BASE =
+  window.AUTH_API_BASE || `http://${authApiHost}:3000/api/auth`;
 let authMode = "login";
 let authReturnFocus = null;
+
+async function authApiRequest(path, payload) {
+  const response = await fetch(`${AUTH_API_BASE}${path}`, {
+    method: "POST",
+    credentials: "include",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+  const data = await response.json();
+  if (!response.ok)
+    throw new Error(data.error || "Authentication request failed.");
+  return data;
+}
+
+function setAuthAccount(user) {
+  $("open-login").hidden = Boolean(user);
+  $("open-signup").hidden = Boolean(user);
+  $("auth-logout").hidden = !user;
+  authAccount.hidden = !user;
+  authAccount.textContent = user ? `Hi, ${user.name}` : "";
+}
+
+async function refreshAuthSession() {
+  try {
+    const response = await fetch(`${AUTH_API_BASE}/me`, {
+      credentials: "include",
+    });
+    if (!response.ok) {
+      setAuthAccount(null);
+      return;
+    }
+    const data = await response.json();
+    setAuthAccount(data.user);
+  } catch (error) {
+    setAuthAccount(null);
+    console.error("Could not check the existing login session.", error);
+  }
+}
+
+function authErrorMessage(error) {
+  return error instanceof TypeError
+    ? "Cannot reach the authentication server. Confirm the backend is running and open this page from a local web server (http://localhost or http://127.0.0.1), not directly as a file."
+    : error.message || "Authentication request failed.";
+}
+
+void refreshAuthSession();
 
 function setAuthMessage(message) {
   authMessage.textContent = message;
 }
+
+function setAuthFieldError(inputId, message) {
+  const input = $(inputId);
+  const error = $(`${inputId}-error`);
+  input.classList.toggle("is-invalid", Boolean(message));
+  input.setAttribute("aria-invalid", String(Boolean(message)));
+  error.textContent = message;
+  return !message;
+}
+
+function validateAuthField(inputId) {
+  const input = $(inputId);
+  const value = input.value.trim();
+  let message = "";
+
+  if (inputId === "auth-name") {
+    if (!value) message = "Please enter your name.";
+    else if (value.length < 10)
+      message = "Name must be at least 10 characters.";
+    else if (value.length > 50)
+      message = "Name must be 50 characters or fewer.";
+    else if (!/^[\p{L}\p{M} .]+$/u.test(value))
+      message = "Name may only contain letters, spaces, and periods.";
+  } else if (inputId === "auth-email") {
+    if (!value) message = "Please enter your email address.";
+    else if (value.length < 20)
+      message = "Email must be at least 20 characters.";
+    else if (value.length > 50)
+      message = "Email must be 50 characters or fewer.";
+    else if (
+      !/^[A-Z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[A-Z0-9!#$%&'*+/=?^_`{|}~-]+)*@(?:[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?\.)+[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?$/i.test(
+        value,
+      )
+    )
+      message = "Enter a valid email address.";
+  } else if (
+    inputId === "auth-email-otp" ||
+    inputId === "auth-sms-otp"
+  ) {
+    if (!value) message = "Please enter the OTP.";
+    else if (value.length > 6) message = "OTP must be 6 characters or fewer.";
+    else if (!/^\d{6}$/.test(value))
+      message = "OTP must contain exactly 6 digits.";
+  } else if (inputId === "auth-password") {
+    if (!input.value) message = "Please enter your password.";
+    else if (input.value.length < 8)
+      message = "Password must be at least 8 characters.";
+    else if (input.value.length > 50)
+      message = "Password must be 50 characters or fewer.";
+    else if (/[<>]/.test(input.value))
+      message = "Password cannot contain < or >.";
+  } else if (
+    inputId === "auth-phone" ||
+    inputId === "auth-signup-phone"
+  ) {
+    if (!value && inputId === "auth-phone")
+      message = "Please enter your mobile number.";
+    else if (value && !/^(?:9\d{9}|09\d{9})$/.test(value))
+      message = "Enter a valid 10- or 11-digit Philippine mobile number.";
+  }
+
+  return setAuthFieldError(inputId, message);
+}
+
+function clearAuthFieldErrors() {
+  [
+    "auth-name",
+    "auth-email",
+    "auth-email-otp",
+    "auth-password",
+    "auth-phone",
+    "auth-signup-phone",
+    "auth-sms-otp",
+  ].forEach((inputId) => setAuthFieldError(inputId, ""));
+}
+
+[
+  "auth-name",
+  "auth-email",
+  "auth-email-otp",
+  "auth-password",
+  "auth-phone",
+  "auth-signup-phone",
+  "auth-sms-otp",
+].forEach((inputId) => {
+  const input = $(inputId);
+  input.addEventListener("blur", () => validateAuthField(inputId));
+  input.addEventListener("input", () => {
+    if (
+      ["auth-phone", "auth-signup-phone", "auth-email-otp", "auth-sms-otp"].includes(inputId)
+    ) {
+      input.value = input.value.replace(/\D/g, "");
+    }
+    if (input.classList.contains("is-invalid")) validateAuthField(inputId);
+  });
+});
 
 function setAuthMode(mode) {
   authMode = mode;
@@ -1497,6 +1644,8 @@ function setAuthMode(mode) {
   $("login-tab").setAttribute("aria-selected", String(!isSignup));
   $("signup-tab").setAttribute("aria-selected", String(isSignup));
   $("auth-name-wrap").hidden = !isSignup;
+  $("auth-signup-phone-wrap").hidden = !isSignup;
+  $("auth-email-otp-wrap").hidden = !isSignup;
   $("auth-terms-wrap").hidden = !isSignup;
   $("auth-password").autocomplete = isSignup
     ? "new-password"
@@ -1513,6 +1662,7 @@ function setAuthMode(mode) {
     : "New to The Baguio Guide? ";
   authSwitchButton.textContent = isSignup ? "Log in" : "Create an account";
   authSwitchButton.dataset.authMode = isSignup ? "login" : "signup";
+  clearAuthFieldErrors();
   setAuthMessage("");
 }
 
@@ -1525,7 +1675,7 @@ function showSmsOptions(show) {
   authSwitch.hidden = show;
   if (show) {
     $("sms-message").textContent =
-      "SMS verification needs to be connected before you can sign in.";
+      "Request a code to sign in to an existing account.";
     $("auth-phone").focus();
   }
 }
@@ -1552,9 +1702,76 @@ $("auth-close").addEventListener("click", closeAuth);
 $("login-tab").addEventListener("click", () => setAuthMode("login"));
 $("signup-tab").addEventListener("click", () => setAuthMode("signup"));
 $("sms-back").addEventListener("click", () => showSmsOptions(false));
-$("sms-continue").addEventListener("click", () => {
-  $("sms-message").textContent =
-    "SMS sign-in is unavailable until an SMS verification service is connected.";
+$("auth-logout").addEventListener("click", async () => {
+  try {
+    await authApiRequest("/logout", {});
+    setAuthAccount(null);
+  } catch (error) {
+    window.alert(authErrorMessage(error));
+  }
+});
+$("email-send-otp").addEventListener("click", async () => {
+  setAuthMessage("");
+  if (!validateAuthField("auth-email")) {
+    $("auth-email").focus();
+    return;
+  }
+  const button = $("email-send-otp");
+  button.disabled = true;
+  try {
+    const data = await authApiRequest("/otp/request", {
+      channel: "email",
+      purpose: "signup",
+      destination: $("auth-email").value.trim(),
+    });
+    setAuthMessage(data.message);
+  } catch (error) {
+    setAuthMessage(authErrorMessage(error));
+  } finally {
+    button.disabled = false;
+  }
+});
+$("sms-send-otp").addEventListener("click", async () => {
+  if (!validateAuthField("auth-phone")) {
+    $("auth-phone").focus();
+    return;
+  }
+  const button = $("sms-send-otp");
+  button.disabled = true;
+  try {
+    const data = await authApiRequest("/otp/request", {
+      channel: "sms",
+      purpose: "login",
+      destination: $("auth-phone").value.trim(),
+    });
+    $("sms-message").textContent = data.message;
+  } catch (error) {
+    $("sms-message").textContent = authErrorMessage(error);
+  } finally {
+    button.disabled = false;
+  }
+});
+$("sms-continue").addEventListener("click", async () => {
+  const validPhone = validateAuthField("auth-phone");
+  const validOtp = validateAuthField("auth-sms-otp");
+  if (!validPhone || !validOtp) {
+    $(validPhone ? "auth-sms-otp" : "auth-phone").focus();
+    return;
+  }
+  const button = $("sms-continue");
+  button.disabled = true;
+  try {
+    const data = await authApiRequest("/login/sms", {
+      phone: $("auth-phone").value.trim(),
+      otp: $("auth-sms-otp").value.trim(),
+    });
+    setAuthAccount(data.user);
+    closeAuth();
+  } catch (error) {
+    $("sms-message").textContent = authErrorMessage(error);
+  } finally {
+    button.disabled = false;
+  }
 });
 
 authSwitch.addEventListener("click", (event) => {
@@ -1574,6 +1791,9 @@ document.querySelectorAll(".provider-button").forEach((button) => {
   button.addEventListener("click", () => {
     if (button.dataset.provider === "sms") {
       showSmsOptions(true);
+      if (authMode === "signup")
+        $("sms-message").textContent =
+          "SMS OTP is only available to log in to existing accounts. Use the Log in tab first.";
       return;
     }
     const provider =
@@ -1584,30 +1804,24 @@ document.querySelectorAll(".provider-button").forEach((button) => {
   });
 });
 
-authForm.addEventListener("submit", (event) => {
+authForm.addEventListener("submit", async (event) => {
   event.preventDefault();
-  const name = $("auth-name").value.trim();
-  const email = $("auth-email").value.trim();
-  const password = $("auth-password").value;
+  setAuthMessage("");
   const isSignup = authMode === "signup";
-
-  if (isSignup && !name) {
-    setAuthMessage("Please enter your name.");
-    $("auth-name").focus();
-    return;
-  }
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    setAuthMessage("Please enter a valid email address.");
-    $("auth-email").focus();
-    return;
-  }
-  if (!password || (isSignup && password.length < 8)) {
-    setAuthMessage(
-      isSignup
-        ? "Use a password with at least 8 characters."
-        : "Please enter your password.",
-    );
-    $("auth-password").focus();
+  const fields = isSignup
+    ? [
+        "auth-name",
+        "auth-signup-phone",
+        "auth-email",
+        "auth-email-otp",
+        "auth-password",
+      ]
+    : ["auth-email", "auth-password"];
+  const invalidFields = fields.filter(
+    (inputId) => !validateAuthField(inputId),
+  );
+  if (invalidFields.length) {
+    $(invalidFields[0]).focus();
     return;
   }
   if (isSignup && !$("auth-terms").checked) {
@@ -1616,7 +1830,32 @@ authForm.addEventListener("submit", (event) => {
     return;
   }
 
-  setAuthMessage(
-    "Email sign-in is not connected yet. Connect an account service to enable it.",
-  );
+  const submitButton = $("auth-submit");
+  submitButton.disabled = true;
+  try {
+    if (isSignup) {
+      const data = await authApiRequest("/register", {
+        name: $("auth-name").value.trim(),
+        email: $("auth-email").value.trim(),
+        phone: $("auth-signup-phone").value.trim() || undefined,
+        password: $("auth-password").value,
+        otp: $("auth-email-otp").value.trim(),
+      });
+      setAuthMode("login");
+      setAuthMessage(data.message);
+      $("auth-email").focus();
+      return;
+    }
+
+    const data = await authApiRequest("/login", {
+      email: $("auth-email").value.trim(),
+      password: $("auth-password").value,
+    });
+    setAuthAccount(data.user);
+    closeAuth();
+  } catch (error) {
+    setAuthMessage(authErrorMessage(error));
+  } finally {
+    submitButton.disabled = false;
+  }
 });
