@@ -3,6 +3,51 @@
 
   const $ = (id) => document.getElementById(id);
 
+  const themeStorageKey = "baguio-guide-theme";
+  const storedTheme = window.localStorage.getItem(themeStorageKey);
+  const systemTheme = window.matchMedia("(prefers-color-scheme: dark)");
+  let themeGlowTimer = 0;
+
+  if (storedTheme === "light" || storedTheme === "dark") {
+    document.documentElement.dataset.theme = storedTheme;
+  }
+
+  function currentTheme() {
+    return (
+      document.documentElement.dataset.theme ||
+      (systemTheme.matches ? "dark" : "light")
+    );
+  }
+
+  function syncThemeToggle() {
+    const toggle = $("theme-toggle");
+    if (toggle) {
+      toggle.setAttribute("aria-checked", String(currentTheme() === "dark"));
+    }
+  }
+
+  const themeToggle = $("theme-toggle");
+  if (themeToggle) {
+    themeToggle.addEventListener("click", () => {
+      const nextTheme = currentTheme() === "dark" ? "light" : "dark";
+      document.documentElement.dataset.theme = nextTheme;
+      window.localStorage.setItem(themeStorageKey, nextTheme);
+      syncThemeToggle();
+      const navbar = document.querySelector("#app aside");
+      if (navbar) {
+        window.clearTimeout(themeGlowTimer);
+        navbar.classList.remove("theme-glow");
+        void navbar.offsetWidth;
+        navbar.classList.add("theme-glow");
+        themeGlowTimer = window.setTimeout(
+          () => navbar.classList.remove("theme-glow"),
+          900,
+        );
+      }
+    });
+    syncThemeToggle();
+  }
+
   function esc(value) {
     return String(value == null ? "" : value).replace(
       /[&<>"']/g,
@@ -36,6 +81,9 @@
         },
         { key: "cat", label: "Category", type: "select", options: categories },
         { key: "desc", label: "Description", type: "textarea", full: true },
+        { key: "hours", label: "Opening hours" },
+        { key: "fee", label: "Entrance fee / fare" },
+        { key: "routes", label: "Routes / destinations", type: "textarea", full: true },
         { key: "x", label: "Map X (0–700)", type: "number" },
         { key: "y", label: "Map Y (0–350)", type: "number" },
         { key: "q", label: "Google Maps search text", full: true },
@@ -107,6 +155,8 @@
         },
         { key: "summary", label: "Summary", type: "textarea", required: true, full: true },
         { key: "url", label: "Source URL", required: true, full: true },
+        { key: "publishOn", label: "Publish on", type: "date" },
+        { key: "expiresOn", label: "Expire on", type: "date" },
         {
           key: "status",
           label: "Status",
@@ -137,12 +187,15 @@
           key: "type",
           label: "Parking type",
           type: "select",
-          options: ["Public", "Private", "Mall", "Hotel", "Terminal"],
+          options: ["Public", "Street", "Event", "Mall or commercial", "Mall", "Private", "Hotel", "Terminal"],
         },
         { key: "location", label: "Location or address", required: true, full: true },
-        { key: "capacity", label: "Capacity", type: "number" },
+        { key: "capacity", label: "Slots", type: "number" },
         { key: "fee", label: "Parking fee", full: true },
         { key: "hours", label: "Operating hours", full: true },
+        { key: "lat", label: "Latitude", type: "number" },
+        { key: "lng", label: "Longitude", type: "number" },
+        { key: "verifiedAt", label: "Last verified", type: "date" },
         { key: "notes", label: "Notes", type: "textarea", full: true },
         {
           key: "status",
@@ -176,6 +229,12 @@
   let fill = null;
   let query = "";
   let filter = "All";
+  let statusFilter = "All";
+  let placeStatusFilter = "All statuses";
+  let placeCategoryFilter = "All categories";
+  let placeSortKey = "name";
+  let placeSortDirection = 1;
+  let placePage = 0;
   let currentForm = null;
   let toastTimer = 0;
 
@@ -324,6 +383,7 @@
         tab = key;
         query = "";
         filter = "All";
+        statusFilter = "All";
         renderNav();
         renderView();
       });
@@ -348,59 +408,84 @@
   }
 
   function renderListView(view, key) {
+    if (key === "places") {
+      renderPlacesListView(view);
+      return;
+    }
+
     const entity = entities[key];
     const filterField = entity.fields.find(
       (field) => field.key === entity.filter,
     );
-    const options = ["All", ...filterField.options];
+    const categoryLabel = key === "parking" ? "All types" : "All categories";
+    const columns = getListColumns(key);
+    const sortFields = columns.map((column) => column.key);
+    let sortKey = key === "news" || key === "visited" ? "date" : "name";
+    let sortDirection = key === "news" || key === "visited" ? -1 : 1;
+    let page = 0;
+    const pageSize = 10;
 
     view.innerHTML =
-      `<h1>${esc(tabs.find((item) => item[0] === key)[1])}</h1>` +
-      '<div class="bar"><input class="grow" id="q" type="search" placeholder="Search…" aria-label="Search">' +
-      `<select id="fl" style="width:auto" aria-label="Filter">${options
-        .map((option) => `<option>${esc(option)}</option>`)
-        .join("")}</select>` +
-      `<button class="btn" id="add" type="button">+ Add ${entity.title.toLowerCase()} </button></div>` +
-      '<div class="tw"><table><thead><tr>' +
-      entity.columns.map(([label]) => `<th>${label}</th>`).join("") +
-      "<th></th></tr></thead><tbody id=\"tb\"></tbody></table></div>";
+      `<div class="places-page-head"><div><span class="places-eyebrow">Content library</span><h1>${esc(tabs.find((item) => item[0] === key)[1])}</h1></div><span class="places-total" id="list-total"></span></div>` +
+      `<section class="places-admin-panel list-admin-panel">
+        <div class="places-toolbar">
+          <label class="places-search"><span aria-hidden="true">⌕</span><input id="q" type="search" placeholder="Search ${esc(key)}" aria-label="Search ${esc(key)}"></label>
+          <select id="status-filter" aria-label="Filter by status">
+            <option value="All">All statuses</option><option value="Published">Published</option><option value="Draft">Draft</option>
+          </select>
+          <select id="fl" aria-label="Filter by ${key === "parking" ? "type" : "category"}">
+            <option value="All">${esc(categoryLabel)}</option>${filterField.options.map((option) => `<option value="${esc(option)}">${esc(option)}</option>`).join("")}
+          </select>
+          <button class="btn places-add" id="add" type="button">+ Add ${esc(entity.title.toLowerCase())}</button>
+        </div>
+        <div class="places-table-wrap"><table class="places-table admin-data-table admin-data-${key}">
+          <thead><tr>${columns.map((column, index) => `<th><button type="button" class="sort-button" data-sort-index="${index}">${esc(column.label)} <span></span></button></th>`).join("")}<th><span class="sr-only">Actions</span></th></tr></thead>
+          <tbody id="tb"></tbody>
+        </table></div>
+        <footer class="places-table-footer">
+          <span id="list-summary" aria-live="polite"></span>
+          <div class="places-pagination"><button type="button" id="list-prev" aria-label="Previous page">‹</button><span id="list-page"></span><button type="button" id="list-next" aria-label="Next page">›</button></div>
+        </footer>
+      </section>`;
 
     $("fl").value = filter;
+    $("status-filter").value = statusFilter;
     $("q").value = query;
     $("q").addEventListener("input", () => {
-      query = $("q").value.toLowerCase();
+      query = $("q").value.trim().toLowerCase();
+      page = 0;
       renderRows();
     });
     $("fl").addEventListener("change", () => {
       filter = $("fl").value;
+      page = 0;
+      renderRows();
+    });
+    $("status-filter").addEventListener("change", () => {
+      statusFilter = $("status-filter").value;
+      page = 0;
       renderRows();
     });
     $("add").addEventListener("click", () => openForm(key, null));
-
-    $("tb").addEventListener("click", (event) => {
-      const button = event.target.closest("button");
-      if (!button) return;
-
-      const id = button.dataset.id;
-      if (button.dataset.action === "edit") {
-        openForm(key, findItem(key, id));
-      }
-
-      if (button.dataset.action === "delete") {
-        if (button.dataset.confirming === "1") {
-          database
-            .collection(key)
-            .doc(id)
-            .delete()
-            .then(() => toast("Deleted"))
-            .catch(showError);
-        } else {
-          button.dataset.confirming = "1";
-          button.textContent = "Sure?";
-          setTimeout(() => {
-            button.removeAttribute("data-confirming");
-            button.textContent = "Delete";
-          }, 3000);
+    $("tb").addEventListener("click", (event) => handleTableAction(event, key));
+    view.addEventListener("click", (event) => {
+      const sortButton = event.target.closest("[data-sort-index]");
+      if (sortButton) {
+        const nextKey = sortFields[Number(sortButton.dataset.sortIndex)];
+        if (sortKey === nextKey) sortDirection *= -1;
+        else {
+          sortKey = nextKey;
+          sortDirection = 1;
+        }
+        renderRows();
+      } else if (event.target.closest("#list-prev") && page > 0) {
+        page -= 1;
+        renderRows();
+      } else if (event.target.closest("#list-next")) {
+        const totalPages = Math.max(1, Math.ceil(getFilteredItems().length / pageSize));
+        if (page < totalPages - 1) {
+          page += 1;
+          renderRows();
         }
       }
     });
@@ -408,42 +493,346 @@
     fill = renderRows;
     renderRows();
 
-    function renderRows() {
-      const items = data[key]
-        .filter(
-          (item) =>
-            (filter === "All" || item[entity.filter] === filter) &&
-            (!query ||
-              JSON.stringify(item).toLowerCase().includes(query)),
-        )
-        .sort((a, b) => String(a.name).localeCompare(String(b.name)));
+    function getFilteredItems() {
+      return data[key].filter((item) => {
+        const itemStatus = item.status || "Published";
+        const category = item[entity.filter];
+        return (
+          (statusFilter === "All" || itemStatus === statusFilter) &&
+          (filter === "All" || category === filter) &&
+          (!query || JSON.stringify(item).toLowerCase().includes(query))
+        );
+      });
+    }
 
-      $("tb").innerHTML = items.length
-        ? items
-            .map(
-              (item) =>
-                "<tr>" +
-                entity.columns
-                  .map(([, render]) => `<td>${render(item)}</td>`)
-                  .join("") +
-                `<td style="white-space:nowrap"><button class="btn alt sm" data-action="edit" data-id="${esc(
-                  item.id,
-                )}" type="button">Edit</button> <button class="btn alt sm" data-action="delete" data-id="${esc(
-                  item.id,
-                )}" type="button">Delete</button></td></tr>`,
-            )
-            .join("")
-        : `<tr><td colspan="${entity.columns.length + 1}" class="empty">${
-            freshlyLoaded[key]
-              ? "Nothing here yet. Add one, or load sample data from the Dashboard."
-              : "Loading…"
-          }</td></tr>`;
+    function getAttention(item) {
+      if (key === "visited") {
+        const linked = data.places.some(
+          (place) => String(place.name).toLowerCase() === String(item.name || "").toLowerCase(),
+        );
+        return linked ? "" : "Not linked to a place";
+      }
+      if (key === "news") {
+        return String(item.title || "").trim().length < 8 ? "Headline too short" : "";
+      }
+      if (key === "parking") {
+        if (String(item.name || "").trim().length < 3) return "Name too short";
+        if (String(item.location || "").trim().length < 8) return "Add a full location";
+      }
+      return "";
+    }
+
+    function renderCell(item, column) {
+      const status = item.status || "Published";
+      if (column.key === "status") {
+        return `<span class="place-status ${status === "Draft" ? "is-draft" : "is-published"}">${status === "Draft" ? "✎ Draft" : "✓ Published"}</span>`;
+      }
+      if (key === "visited" && column.key === "rating") {
+        const rating = Math.max(0, Math.min(5, Number(item.rating) || 0));
+        return `<span class="visit-rating" aria-label="${rating} out of 5 stars">${"★".repeat(rating)}${"☆".repeat(5 - rating)} <small>${rating.toFixed(1)}</small></span>`;
+      }
+      if (key === "visited" && column.key === "name") {
+        return `<div class="place-name-cell"><b>${esc(item.name)}</b><small class="row-subtext">${getAttention(item) ? `⚠ ${esc(getAttention(item))}` : "↗ Linked place"}</small></div>`;
+      }
+      if (key === "news" && column.key === "title") {
+        const attention = getAttention(item);
+        return `<div class="place-name-cell"><b>${esc(item.title)}</b>${attention ? `<small class="place-attention">⚠ ${esc(attention)}</small>` : ""}</div>`;
+      }
+      if (key === "news" && column.key === "expiresOn") {
+        return item.expiresOn ? esc(item.expiresOn) : '<span class="row-subtext">No end date</span>';
+      }
+      if (key === "parking" && column.key === "name") {
+        const attention = getAttention(item);
+        return `<div class="place-name-cell"><b>${esc(item.name)}</b><small class="row-subtext">${attention ? `⚠ ${esc(attention)}` : `⌖ ${esc(item.location || "Location not set")}`}</small></div>`;
+      }
+      if (key === "parking" && column.key === "feeHours") {
+        return `<div class="place-type-cell"><span>${esc(item.fee || "Add rate")}</span><small>${esc(item.hours || "Add hours")}</small></div>`;
+      }
+      if (key === "parking" && column.key === "verifiedAt") {
+        return item.verifiedAt ? esc(item.verifiedAt) : '<span class="row-subtext">Not verified</span>';
+      }
+      const value = item[column.key];
+      return value == null || value === "" ? '<span class="row-subtext">—</span>' : esc(value);
+    }
+
+    function renderRows() {
+      const filtered = getFilteredItems();
+      const sorted = filtered.sort((a, b) => {
+        const aValue = sortKey === "status" ? a.status || "Published" : a[sortKey];
+        const bValue = sortKey === "status" ? b.status || "Published" : b[sortKey];
+        return String(aValue || "").localeCompare(String(bValue || ""), undefined, {
+          numeric: sortKey === "rating" || sortKey === "capacity",
+        }) * sortDirection;
+      });
+      const totalPages = Math.max(1, Math.ceil(sorted.length / pageSize));
+      page = Math.min(page, totalPages - 1);
+      const pageItems = sorted.slice(page * pageSize, (page + 1) * pageSize);
+      const attentionCount = filtered.filter((item) => getAttention(item)).length;
+      $("list-total").textContent = String(data[key].length);
+      $("tb").innerHTML = pageItems.length
+        ? pageItems.map((item) => {
+            const attention = getAttention(item);
+            return `<tr${attention ? ' class="needs-attention"' : ""}>${columns.map((column) => `<td data-label="${esc(column.label)}">${renderCell(item, column)}</td>`).join("")}
+              <td class="place-actions" data-label="Actions">
+                <button class="place-action edit-action" data-action="edit" data-id="${esc(item.id)}" type="button" aria-label="Edit ${esc(item.name || item.title)}" title="Edit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg></button>
+                <button class="place-action delete-action" data-action="delete" data-id="${esc(item.id)}" type="button" aria-label="Delete ${esc(item.name || item.title)}" title="Delete"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="m19 6-1 14H6L5 6"/><path d="M10 11v5M14 11v5"/></svg></button>
+              </td>
+            </tr>`;
+          }).join("")
+        : `<tr><td class="places-empty" colspan="${columns.length + 1}">${freshlyLoaded[key] ? `No ${key} match these filters. Add your first ${entity.title.toLowerCase()} or adjust the filters.` : `Loading ${key}…`}</td></tr>`;
+      const first = sorted.length ? page * pageSize + 1 : 0;
+      const last = Math.min((page + 1) * pageSize, sorted.length);
+      $("list-summary").textContent = `${first}–${last} of ${sorted.length} shown${attentionCount ? `, ${attentionCount} need attention` : ""}`;
+      $("list-page").textContent = `Page ${page + 1} of ${totalPages}`;
+      $("list-prev").disabled = page === 0;
+      $("list-next").disabled = page >= totalPages - 1;
+      document.querySelectorAll(".admin-data-table .sort-button").forEach((button) => {
+        const active = sortFields[Number(button.dataset.sortIndex)] === sortKey;
+        button.querySelector("span").textContent = active
+          ? (sortDirection === 1 ? "↑" : "↓")
+          : "↕";
+        button.setAttribute("aria-sort", active ? (sortDirection === 1 ? "ascending" : "descending") : "none");
+      });
+    }
+  }
+
+  function getListColumns(key) {
+    if (key === "visited") {
+      return [
+        { label: "Place", key: "name" },
+        { label: "Date", key: "date" },
+        { label: "Category", key: "category" },
+        { label: "Rating", key: "rating" },
+        { label: "Status", key: "status" },
+      ];
+    }
+    if (key === "news") {
+      return [
+        { label: "Headline", key: "title" },
+        { label: "Date", key: "date" },
+        { label: "Category", key: "category" },
+        { label: "Visible until", key: "expiresOn" },
+        { label: "Status", key: "status" },
+      ];
+    }
+    return [
+      { label: "Parking", key: "name" },
+      { label: "Type", key: "type" },
+      { label: "Rate, hours", key: "feeHours" },
+      { label: "Slots", key: "capacity" },
+      { label: "Verified", key: "verifiedAt" },
+      { label: "Status", key: "status" },
+    ];
+  }
+
+  function handleTableAction(event, key) {
+    const button = event.target.closest("button");
+    if (!button) return;
+
+    const id = button.dataset.id;
+    if (button.dataset.action === "edit") {
+      openForm(key, findItem(key, id));
+      return;
+    }
+
+    if (button.dataset.action !== "delete") return;
+
+    const item = findItem(key, id);
+    const label = item && (item.name || item.title);
+    if (
+      !window.confirm(
+        `Delete "${label || "this item"}" permanently? This cannot be undone.`,
+      )
+    ) {
+      return;
+    }
+
+    button.disabled = true;
+    database
+      .collection(key)
+      .doc(id)
+      .delete()
+      .then(() => toast("Deleted"))
+      .catch(showError)
+      .finally(() => {
+        button.disabled = false;
+      });
+  }
+
+  function renderPlacesListView(view) {
+    const title = tabs.find((item) => item[0] === "places")[1];
+    view.innerHTML =
+      `<div class="places-page-head"><div><span class="places-eyebrow">Content library</span><h1>${esc(title)}</h1></div><span class="places-total" id="places-total"></span></div>` +
+      `<section class="places-admin-panel">
+        <div class="places-toolbar">
+          <label class="places-search"><span aria-hidden="true">⌕</span><input id="places-search" type="search" placeholder="Search places" aria-label="Search places"></label>
+          <select id="places-status" aria-label="Filter by status">
+            <option>All statuses</option><option>Published</option><option>Draft</option>
+          </select>
+          <select id="places-category" aria-label="Filter by category">
+            <option>All categories</option>${categories.map((category) => `<option>${esc(category)}</option>`).join("")}
+          </select>
+          <button class="btn places-add" id="add" type="button">+ Add place</button>
+        </div>
+        <div class="places-table-wrap"><table class="places-table">
+          <thead><tr>
+            <th><button type="button" class="sort-button" data-sort="name">Place <span></span></button></th>
+            <th><button type="button" class="sort-button" data-sort="type">Type <span></span></button></th>
+            <th><button type="button" class="sort-button" data-sort="hours">Hours or fare <span></span></button></th>
+            <th><button type="button" class="sort-button" data-sort="status">Status <span></span></button></th>
+            <th><span class="sr-only">Actions</span></th>
+          </tr></thead>
+          <tbody id="places-tbody"></tbody>
+        </table></div>
+        <footer class="places-table-footer">
+          <span id="places-summary" aria-live="polite"></span>
+          <div class="places-pagination">
+            <button type="button" id="places-prev" aria-label="Previous page">‹</button>
+            <span id="places-page"></span>
+            <button type="button" id="places-next" aria-label="Next page">›</button>
+          </div>
+        </footer>
+      </section>`;
+
+    $("places-search").value = query;
+    $("places-status").value = placeStatusFilter;
+    $("places-category").value = placeCategoryFilter;
+    $("places-search").addEventListener("input", () => {
+      query = $("places-search").value.trim().toLowerCase();
+      placePage = 0;
+      renderRows();
+    });
+    $("places-status").addEventListener("change", () => {
+      placeStatusFilter = $("places-status").value;
+      placePage = 0;
+      renderRows();
+    });
+    $("places-category").addEventListener("change", () => {
+      placeCategoryFilter = $("places-category").value;
+      placePage = 0;
+      renderRows();
+    });
+    $("add").addEventListener("click", () => openForm("places", null));
+    $("places-tbody").addEventListener("click", (event) =>
+      handleTableAction(event, "places"),
+    );
+    view.addEventListener("click", (event) => {
+      const sortButton = event.target.closest("[data-sort]");
+      if (sortButton) {
+        const key = sortButton.dataset.sort;
+        if (placeSortKey === key) placeSortDirection *= -1;
+        else {
+          placeSortKey = key;
+          placeSortDirection = 1;
+        }
+        renderRows();
+        return;
+      }
+
+      if (event.target.closest("#places-prev") && placePage > 0) {
+        placePage -= 1;
+        renderRows();
+      } else if (event.target.closest("#places-next")) {
+        const totalPages = Math.max(1, Math.ceil(getFilteredPlaces().length / 10));
+        if (placePage < totalPages - 1) {
+          placePage += 1;
+          renderRows();
+        }
+      }
+    });
+
+    fill = renderRows;
+    renderRows();
+
+    function getFilteredPlaces() {
+      return data.places.filter((item) => {
+        const status = item.status || "Published";
+        const category = item.cat || item.category || "";
+        return (
+          (placeStatusFilter === "All statuses" || status === placeStatusFilter) &&
+          (placeCategoryFilter === "All categories" || category === placeCategoryFilter) &&
+          (!query || JSON.stringify(item).toLowerCase().includes(query))
+        );
+      });
+    }
+
+    function renderRows() {
+      const items = getFilteredPlaces();
+      const sorted = items.sort((a, b) => {
+        const value = (item) => {
+          if (placeSortKey === "type") return item.type || "";
+          if (placeSortKey === "hours") return item.hours || item.fee || item.fare || item.tip || "";
+          if (placeSortKey === "status") return item.status || "Published";
+          return item.name || "";
+        };
+        return String(value(a)).localeCompare(String(value(b))) * placeSortDirection;
+      });
+      const pageSize = 10;
+      const totalPages = Math.max(1, Math.ceil(sorted.length / pageSize));
+      placePage = Math.min(placePage, totalPages - 1);
+      const pageItems = sorted.slice(placePage * pageSize, (placePage + 1) * pageSize);
+      const needsAttention = (item) => {
+        const terminal = /terminal/i.test(item.type || "");
+        const hasHoursOrFare = Boolean(
+          item.hours || item.fee || item.fare || item.entryFee ||
+          /\bfree\b/i.test(item.tip || ""),
+        );
+        const hasRoutes = Boolean(item.routes || item.destinations || item.desc);
+        return !hasHoursOrFare || (terminal && !hasRoutes);
+      };
+      const attentionCount = items.filter(needsAttention).length;
+
+      $("places-total").textContent = `${data.places.length} ${data.places.length === 1 ? "place" : "places"}`;
+      $("places-tbody").innerHTML = pageItems.length
+        ? pageItems.map((item) => {
+            const terminal = /terminal/i.test(item.type || "");
+            const category = item.cat || item.category || "Uncategorized";
+            const details = [];
+            if (!item.hours && !item.fee && !item.fare && !item.entryFee && !/\bfree\b/i.test(item.tip || "")) {
+              details.push(terminal ? "Add fare" : "Add hours or fee");
+            }
+            if (terminal && !item.routes && !item.destinations && !item.desc) {
+              details.push("Add routes");
+            }
+            const hoursOrFare = item.hours || item.fee || item.fare || item.entryFee ||
+              (/\bfree\b/i.test(item.tip || "") ? item.tip : "");
+            const published = (item.status || "Published") === "Published";
+            const rowClass = details.length ? ' class="needs-attention"' : "";
+            return `<tr${rowClass}>
+              <td data-label="Place"><div class="place-name-cell"><b>${esc(item.name || "Untitled place")}</b>${details.length ? `<small class="place-attention">⚠ ${esc(details.join(" · "))}</small>` : ""}</div></td>
+              <td data-label="Type"><div class="place-type-cell"><span>${esc(item.type || "Type not set")}</span><small>${esc(category)}</small></div></td>
+              <td data-label="Hours or fare">${hoursOrFare ? esc(hoursOrFare) : '<span class="place-missing">Add hours / fare</span>'}</td>
+              <td data-label="Status"><span class="place-status ${published ? "is-published" : "is-draft"}">${published ? "✓ Published" : "✎ Draft"}</span></td>
+              <td class="place-actions" data-label="Actions">
+                <button class="place-action edit-action" data-action="edit" data-id="${esc(item.id)}" type="button" aria-label="Edit ${esc(item.name)}" title="Edit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg></button>
+                <button class="place-action delete-action" data-action="delete" data-id="${esc(item.id)}" type="button" aria-label="Delete ${esc(item.name)}" title="Delete"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="m19 6-1 14H6L5 6"/><path d="M10 11v5M14 11v5"/></svg></button>
+              </td>
+            </tr>`;
+          }).join("")
+        : `<tr><td class="places-empty" colspan="5">${freshlyLoaded.places ? "No places match these filters. Try changing your search or add a place." : "Loading places…"}</td></tr>`;
+
+      const first = sorted.length ? placePage * pageSize + 1 : 0;
+      const last = Math.min((placePage + 1) * pageSize, sorted.length);
+      $("places-summary").textContent = `${first}–${last} of ${sorted.length} shown${attentionCount ? `, ${attentionCount} need attention` : ""}`;
+      $("places-page").textContent = `Page ${placePage + 1} of ${totalPages}`;
+      $("places-prev").disabled = placePage === 0;
+      $("places-next").disabled = placePage >= totalPages - 1;
+      document.querySelectorAll(".sort-button").forEach((button) => {
+        const active = button.dataset.sort === placeSortKey;
+        button.querySelector("span").textContent = active
+          ? (placeSortDirection === 1 ? "↑" : "↓")
+          : "↕";
+        button.setAttribute("aria-sort", active
+          ? (placeSortDirection === 1 ? "ascending" : "descending")
+          : "none");
+      });
     }
   }
 
   function openForm(key, item) {
     const entity = entities[key];
     currentForm = { key, item };
+    $("ov").dataset.form = key;
     $("dt").textContent = `${item ? "Edit" : "Add"} ${entity.title.toLowerCase()}`;
     $("derr").textContent = "";
 
@@ -472,9 +861,9 @@
           }" value="${esc(value)}">`;
         }
 
-        return `<div${field.full ? ' class="full"' : ""}><label for="f_${
+        return `<div class="form-field${field.full ? " full" : ""}"><label for="f_${
           field.key
-        }">${field.label}${field.required ? " *" : ""}</label>${input}</div>`;
+        }">${field.label}${field.required ? " *" : ""}</label>${input}<small class="form-field-error" id="fe_${field.key}" hidden></small></div>`;
       })
       .join("");
 
@@ -496,35 +885,98 @@
     if (event.key === "Escape" && !$("ov").hidden) closeForm();
   });
 
+  const globalSearch = $("global-search");
+  if (globalSearch) {
+    globalSearch.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter") return;
+      event.preventDefault();
+      query = globalSearch.value.trim().toLowerCase();
+      tab = "places";
+      filter = "All";
+      statusFilter = "All";
+      renderNav();
+      renderView();
+    });
+  }
+
   $("dsave").addEventListener("click", () => {
     if (!currentForm) return;
     const entity = entities[currentForm.key];
     const values = {};
     let message = "";
+    let firstInvalidField = null;
+    document.querySelectorAll(".form-field-error").forEach((error) => {
+      error.textContent = "";
+      error.hidden = true;
+    });
 
     entity.fields.forEach((field) => {
       let value = $(`f_${field.key}`).value.trim();
+      let fieldMessage = "";
       if (field.type === "number") {
         value = value === "" ? 0 : Number(value);
       }
       if (field.required && value === "") {
-        message ||= `Please fill in: ${field.label}.`;
+        fieldMessage = `Please fill in ${field.label.toLowerCase()}.`;
       }
       if (field.key === "url" && value) {
         try {
           const url = new URL(value);
           if (url.protocol !== "https:") {
-            message ||= "News source URLs must use HTTPS.";
+            fieldMessage = "Use an HTTPS source URL.";
           }
         } catch (_error) {
-          message ||= "Please enter a valid news source URL.";
+          fieldMessage = "Enter a valid news source URL.";
         }
+      }
+      if (currentForm.key === "parking" && field.key === "name" && value && value.length < 3) {
+        fieldMessage = "Use at least 3 characters for the parking name.";
+      }
+      if (currentForm.key === "parking" && field.key === "location" && value && value.length < 8) {
+        fieldMessage = "Enter a full street address or landmark.";
+      }
+      if (currentForm.key === "parking" && field.key === "capacity" && value < 0) {
+        fieldMessage = "Slots cannot be negative.";
+      }
+      if (currentForm.key === "parking" && field.key === "lat" && value !== 0 && (value < -90 || value > 90)) {
+        fieldMessage = "Latitude must be between −90 and 90.";
+      }
+      if (currentForm.key === "parking" && field.key === "lng" && value !== 0 && (value < -180 || value > 180)) {
+        fieldMessage = "Longitude must be between −180 and 180.";
+      }
+      if (currentForm.key === "news" && field.key === "title" && value && value.length < 8) {
+        fieldMessage = "Use at least 8 characters for the headline.";
+      }
+      if (fieldMessage) {
+        const errorElement = $(`fe_${field.key}`);
+        errorElement.textContent = fieldMessage;
+        errorElement.hidden = false;
+        $(`f_${field.key}`).setAttribute("aria-invalid", "true");
+        firstInvalidField ||= $(`f_${field.key}`);
+        message ||= fieldMessage;
+      } else {
+        $(`f_${field.key}`).removeAttribute("aria-invalid");
       }
       values[field.key] = value;
     });
 
+    if (
+      currentForm.key === "news" &&
+      values.publishOn &&
+      values.expiresOn &&
+      values.expiresOn < values.publishOn
+    ) {
+      const errorElement = $("fe_expiresOn");
+      errorElement.textContent = "The expiry date must be on or after the publish date.";
+      errorElement.hidden = false;
+      $("f_expiresOn").setAttribute("aria-invalid", "true");
+      firstInvalidField ||= $("f_expiresOn");
+      message ||= errorElement.textContent;
+    }
+
     if (message) {
       $("derr").textContent = message;
+      if (firstInvalidField) firstInvalidField.focus();
       return;
     }
 
@@ -553,9 +1005,7 @@
   });
 
   function renderDashboard() {
-    const countType = (type) =>
-      data.places.filter((place) => place.type === type).length;
-    const drafts = data.places.filter((place) => place.status === "Draft");
+    const placeDrafts = data.places.filter((place) => place.status === "Draft");
     const newsDrafts = data.news.filter((item) => item.status === "Draft");
     const visitedDrafts = data.visited.filter((item) => item.status === "Draft");
     const parkingDrafts = data.parking.filter((item) => item.status === "Draft");
@@ -565,115 +1015,327 @@
     const publishedPlaces = data.places.filter((place) => place.status === "Published");
     const publishedVisited = data.visited.filter((item) => (item.status || "Published") === "Published");
     const publishedParking = data.parking.filter((item) => (item.status || "Published") === "Published");
-    const totalDrafts = drafts.length + newsDrafts.length + visitedDrafts.length + parkingDrafts.length;
-    const totalContent = publishedPlaces.length + publishedVisited.length + publishedNews.length + publishedParking.length;
-    const publishedPercent = totalContent + totalDrafts
-      ? Math.round((totalContent / (totalContent + totalDrafts)) * 100)
+    const totalDrafts = placeDrafts.length + newsDrafts.length + visitedDrafts.length + parkingDrafts.length;
+    const totalPlaces = publishedPlaces.length + placeDrafts.length;
+    const publishedPercent = totalPlaces
+      ? Math.round((publishedPlaces.length / totalPlaces) * 100)
       : 0;
     const placeCategories = ["Nature", "Culture", "Views", "Food & Markets", "Transport"];
-    const categoryCounts = placeCategories.map((category) =>
-      publishedVisited.filter((item) => item.category === category).length,
-    );
-    const maxCategoryCount = Math.max(1, ...categoryCounts);
     const recentVisited = [...data.visited]
       .sort((a, b) => String(b.date).localeCompare(String(a.date)))
       .slice(0, 5);
+    const visitRatings = data.visited
+      .map((item) => Number(item.rating))
+      .filter((rating) => Number.isFinite(rating) && rating > 0);
+    const averageVisitRating = visitRatings.length
+      ? (visitRatings.reduce((sum, rating) => sum + rating, 0) / visitRatings.length).toFixed(1)
+      : "—";
     const empty = freshlyLoaded.places && data.places.length === 0;
+    const now = new Date();
+    const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+    const monthlyVisits = data.visited.filter(
+      (item) => item.date && String(item.date).slice(0, 7) === currentMonth,
+    ).length;
+    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+    const monthName = monthStart.toLocaleDateString("en-US", { month: "long", year: "numeric" });
+    const firstWeekday = (monthStart.getDay() + 6) % 7;
+    const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+    const visitDates = new Set(
+      data.visited
+        .map((item) => item.date)
+        .filter((date) => date && String(date).slice(0, 7) === `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`),
+    );
+    const calendarCells = [];
+    for (let index = 0; index < firstWeekday; index += 1) calendarCells.push("");
+    for (let day = 1; day <= daysInMonth; day += 1) {
+      const dateKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+      calendarCells.push(`<span class="calendar-day${visitDates.has(dateKey) ? " has-visit" : ""}${day === now.getDate() ? " is-today" : ""}">${day}</span>`);
+    }
+    while (calendarCells.length % 7 !== 0) calendarCells.push("");
+
+    const placeGroups = placeCategories.map((category) => ({
+      category,
+      items: publishedPlaces.filter((place) => (place.cat || place.category) === category),
+    }));
+    const mapPlaces = publishedPlaces.length ? publishedPlaces : data.places;
+    const draftQueue = [
+      ...placeDrafts.map((item) => ({ name: item.name, detail: "Place" })),
+      ...newsDrafts.map((item) => ({ name: item.title, detail: "News" })),
+      ...visitedDrafts.map((item) => ({ name: item.name, detail: "Visited place" })),
+      ...parkingDrafts.map((item) => ({ name: item.name, detail: "Parking" })),
+    ].slice(0, 5);
 
     $("dashboard-content").innerHTML =
       (empty
-        ? '<div class="panel" style="margin-bottom:16px"><b>Your database is empty.</b> <button class="btn sm" id="seed" type="button">Load sample data</button></div>'
+        ? '<div class="panel empty-state" style="margin-bottom:16px"><b>Your database is empty.</b> <button class="btn sm" id="seed" type="button">Load sample data</button></div>'
         : "") +
-      `<div class="stats">
-        <div class="stat"><b>${publishedPlaces.length}</b><small>Published places</small></div>
-        <div class="stat"><b>${drafts.length}</b><small>Drafts</small></div>
-        <div class="stat"><b>${countType("Attraction")}</b><small>Attractions</small></div>
-        <div class="stat"><b>${publishedVisited.length}</b><small>Visited places</small></div>
-        <div class="stat"><b>${publishedNews.length}</b><small>Published news</small></div>
-        <div class="stat"><b>${publishedParking.length}</b><small>Parking locations</small></div>
-      </div>
-      <div class="dashboard-grid">
-        <section class="panel chart-panel">
-          <div class="panel-heading"><div><span class="panel-kicker">Content health</span><h3>Published overview</h3></div><strong>${publishedPercent}%</strong></div>
-          <div class="status-chart-wrap">
-            <div class="status-donut" style="--published:${publishedPercent}; --draft:${100 - publishedPercent}" role="img" aria-label="${publishedPercent}% of content is published"><span>${publishedPercent}%</span></div>
-            <div class="chart-legend">
-              <div><i class="legend-published"></i><span>Published</span><b>${totalContent}</b></div>
-              <div><i class="legend-draft"></i><span>Draft</span><b>${totalDrafts}</b></div>
-            </div>
+      `<section class="naviq-kpis" aria-label="Dashboard summary">
+        <article class="naviq-stat">
+          <span>Published places</span>
+          <small>of ${totalPlaces} places</small>
+          <strong>${publishedPlaces.length}</strong>
+          <b class="${publishedPercent >= 80 ? "positive" : ""}">${publishedPercent}% live</b>
+        </article>
+        <article class="naviq-stat">
+          <span>Drafts</span>
+          <small>Waiting for review</small>
+          <strong>${totalDrafts}</strong>
+          <button class="naviq-link negative" type="button" data-jump="places">↘ Review</button>
+        </article>
+        <article class="naviq-stat">
+          <span>Visited places</span>
+          <small>Avg rating ${averageVisitRating}</small>
+          <strong>${data.visited.length}</strong>
+          <b class="positive">↗ +${monthlyVisits} this month</b>
+        </article>
+      </section>
+      <section class="naviq-main">
+        <article class="naviq-panel places-panel">
+          <div class="naviq-panel-head">
+            <h2>My places</h2>
+            <span>${publishedPlaces.length} live</span>
           </div>
-        </section>
-        <section class="panel chart-panel">
-          <div class="panel-heading"><div><span class="panel-kicker">Travel log</span><h3>Visited by category</h3></div></div>
-          <div class="bar-chart">
-            ${placeCategories.map((category, index) => `
-              <div class="bar-row">
-                <span>${esc(category)}</span>
-                <div class="bar-track"><i style="width:${(categoryCounts[index] / maxCategoryCount) * 100}%"></i></div>
-                <b>${categoryCounts[index]}</b>
-              </div>`).join("")}
+          ${placeGroups.map((group) => `
+            <section class="place-category">
+              <div class="place-category-head">
+                <h3>${esc(group.category)}</h3>
+                <span>${group.items.length} ${group.items.length === 1 ? "place" : "places"}</span>
+              </div>
+              ${group.items.length
+                ? `<div class="place-chips">${group.items.map((item) => `<button type="button" data-place-id="${esc(item.id)}">${esc(item.name)}</button>`).join("")}</div>`
+                : `<p class="category-empty">No places added</p>`}
+            </section>`).join("")}
+        </article>
+        <article class="naviq-panel activity-panel">
+          <div class="naviq-panel-head">
+            <h2>News <span>${publishedNews.length}</span></h2>
+            <h2>Parking <span>${publishedParking.length}</span></h2>
           </div>
-        </section>
-        <section class="panel chart-panel">
-          <div class="panel-heading"><div><span class="panel-kicker">Draft queue</span><h3>Needs review</h3></div><span class="count-chip">${totalDrafts}</span></div>
-          ${
-            totalDrafts
-              ? `<ul class="l">${[
-                  ...drafts.map((item) => ({ name: item.name, detail: "Place" })),
-                  ...newsDrafts.map((item) => ({ name: item.title, detail: "News" })),
-                  ...visitedDrafts.map((item) => ({ name: item.name, detail: "Visited place" })),
-                  ...parkingDrafts.map((item) => ({ name: item.name, detail: "Parking" })),
-                ].slice(0, 6)
-              .map(
-                (item) =>
-                  `<li><span><b>${esc(item.name)}</b></span><span>${esc(
-                    item.detail,
-                  )}</span></li>`,
-              )
-              .join("")}</ul>`
-              : '<div class="empty">No drafts need review.</div>'
-          }
-        </section>
-        <section class="panel chart-panel">
-          <div class="panel-heading"><div><span class="panel-kicker">Recent activity</span><h3>Visited places</h3></div></div>
-          ${
-            recentVisited.length
-              ? `<ul class="l activity-list">${recentVisited.map((item) => `
-                  <li><span><b>${esc(item.name)}</b><small>${esc(item.category)}${item.date ? ` · ${esc(item.date)}` : ""}</small></span><span class="activity-rating">${item.rating ? `${esc(item.rating)}★` : "—"}</span></li>`).join("")}</ul>`
-              : '<div class="empty">No visited places recorded yet.</div>'
-          }
-        </section>
-      </div>`;
+          <div class="naviq-map" aria-label="Schematic place map">
+            ${mapPlaces.map((item) => {
+              const left = Math.max(4, Math.min(96, Number(item.x) / 700 * 100 || 50));
+              const top = Math.max(8, Math.min(92, Number(item.y) / 350 * 100 || 50));
+              return `<button class="map-pin" style="left:${left}%;top:${top}%\" type=\"button\" data-place-id=\"${esc(item.id)}\"><span>${esc(item.name)}</span></button>`;
+            }).join("")}
+            <span class="map-caption">Schematic view from saved coordinates</span>
+            <div class="map-controls" aria-hidden="true"><b>+</b><b>−</b></div>
+          </div>
+        </article>
+      </section>
+      <section class="naviq-bottom">
+        <article class="naviq-panel calendar-panel">
+          <div class="calendar-head">
+            <button type="button" aria-label="Previous month">‹</button>
+            <h2>${esc(monthName)}</h2>
+            <button type="button" aria-label="Next month">›</button>
+          </div>
+          <div class="calendar-weekdays" aria-hidden="true"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div>
+          <div class="calendar-grid">${calendarCells.join("")}</div>
+          <p class="calendar-note">Tinted days are visits. The solid day is today.</p>
+        </article>
+        <article class="naviq-panel visits-panel">
+          <div class="naviq-panel-head">
+            <h2>Latest visits</h2>
+            <button type="button" data-jump="visited" aria-label="View visited places">›</button>
+          </div>
+          ${recentVisited.length
+            ? `<div class="visit-list">${recentVisited.map((item) => {
+                const initials = String(item.name || "?").split(" ").map((word) => word[0]).join("").slice(0, 2).toUpperCase();
+                const rating = Math.max(0, Math.min(5, Number(item.rating) || 0));
+                return `<button type="button" class="visit-row" data-place-id="${esc(item.id)}">
+                  <span class="visit-avatar">${esc(initials)}</span>
+                  <span class="visit-copy"><b>${esc(item.name)}</b><small>${esc(item.category)} · ${item.status === "Draft" ? "✎ Draft" : "✓ Published"}</small></span>
+                  <span class="visit-meta"><span aria-label="${rating} out of 5 stars">${"★".repeat(rating)}${"☆".repeat(5 - rating)}</span><small>${esc(item.date || "")}</small></span>
+                </button>`;
+              }).join("")}</div>`
+            : '<div class="empty">No visited places recorded yet.</div>'}
+        </article>
+      </section>
+      ${draftQueue.length ? `<section class="naviq-review"><h2>Needs review</h2>${draftQueue.map((item) => `<div><b>${esc(item.name)}</b><span>${esc(item.detail)}</span></div>`).join("")}</section>` : ""}`;
 
     const seedButton = $("seed");
     if (seedButton) seedButton.addEventListener("click", seedData);
+
+    $("dashboard-content").addEventListener("click", (event) => {
+      const jump = event.target.closest("[data-jump]");
+      if (jump) {
+        tab = jump.dataset.jump;
+        query = "";
+        filter = "All";
+        statusFilter = "All";
+        renderNav();
+        renderView();
+        return;
+      }
+
+      const placeButton = event.target.closest("[data-place-id]");
+      if (placeButton) {
+        const place = data.places.find((item) => item.id === placeButton.dataset.placeId);
+        if (place) openForm("places", place);
+      }
+    });
   }
 
   function renderSettingsView(view) {
+    const allItems = [...data.places, ...data.visited, ...data.news, ...data.parking];
+    const publishedCount = allItems.filter((item) => (item.status || "Published") === "Published").length;
+    const draftCount = allItems.filter((item) => item.status === "Draft").length;
     view.innerHTML =
-      '<h1>Settings</h1>' +
-      '<div class="panel" style="max-width:520px"><label for="s1">Site name</label><input id="s1"><label for="s3">Contact email</label><input id="s3" type="email"><p><button class="btn" id="ss" type="button">Save settings</button></p></div>' +
-      '<div class="panel export-panel" style="max-width:520px;margin-top:16px"><h3>Export for the public site</h3><p style="color:var(--muted)">Download published content or everything as JSON for website updates.</p><button class="btn alt" data-export="places" type="button">Published places</button> <button class="btn alt" data-export="visited" type="button">Visited places</button> <button class="btn alt" data-export="news" type="button">Published news</button> <button class="btn alt" data-export="parking" type="button">Published parking</button> <button class="btn alt" data-export="all" type="button">All data</button></div>';
+      '<div class="places-page-head"><div><span class="places-eyebrow">Admin tools</span><h1>Settings</h1></div></div>' +
+      `<div class="settings-layout">
+        <section class="places-admin-panel settings-profile">
+          <div class="settings-panel-heading"><h2>Site profile</h2><p>Contact details shown to guide visitors.</p></div>
+          <div class="settings-form">
+            <label for="s1">Site name</label><input id="s1" autocomplete="organization">
+            <label for="s3">Contact email <span aria-hidden="true">*</span></label><input id="s3" type="email" required autocomplete="email" placeholder="info@example.com">
+            <button class="btn" id="ss" type="button">Save settings</button>
+            <p class="settings-feedback" id="settings-feedback" role="status" aria-live="polite"></p>
+          </div>
+        </section>
+        <section class="places-admin-panel settings-data">
+          <div class="settings-panel-heading"><h2>Content &amp; backups</h2><p>Download content or restore a JSON backup.</p></div>
+          <div class="settings-summary">
+            <div><small>Published</small><b>${publishedCount}</b></div>
+            <div><small>Drafts</small><b>${draftCount}</b></div>
+          </div>
+          <div class="settings-export-list">
+            <button class="btn alt" data-export="places" type="button">Places (${data.places.length})</button>
+            <button class="btn alt" data-export="visited" type="button">Visits (${data.visited.length})</button>
+            <button class="btn alt" data-export="news" type="button">News (${data.news.length})</button>
+            <button class="btn alt" data-export="parking" type="button">Parking (${data.parking.length})</button>
+            <button class="btn alt" data-export="all" type="button">All data</button>
+          </div>
+          <input id="backup-file" class="sr-only" type="file" accept="application/json,.json">
+          <button class="btn alt" id="import-backup" type="button">↑ Import backup</button>
+          <p class="settings-help">Import merges records by ID. Existing records with matching IDs will be replaced.</p>
+        </section>
+        <section class="settings-danger">
+          <div><b>Danger zone</b><small>Remove all places, visits, news, and parking records.</small></div>
+          <button class="btn danger" id="reset-data" type="button">Reset all data</button>
+        </section>
+      </div>`;
 
     fill = updateSettingsFields;
     updateSettingsFields();
 
     $("ss").addEventListener("click", () => {
+      const email = $("s3").value.trim();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        $("settings-feedback").textContent = "Enter a valid contact email address.";
+        $("settings-feedback").className = "settings-feedback error";
+        $("s3").focus();
+        return;
+      }
       const nextSettings = {
         siteName: $("s1").value.trim() || "The Baguio Guide",
-        email: $("s3").value.trim(),
+        email,
       };
       database
         .doc("settings/site")
         .set(nextSettings)
-        .then(() => toast("Settings saved"))
-        .catch(showError);
+        .then(() => {
+          $("settings-feedback").textContent = "Saved just now";
+          $("settings-feedback").className = "settings-feedback success";
+        })
+        .catch((error) => {
+          $("settings-feedback").textContent = error.message || "Could not save settings.";
+          $("settings-feedback").className = "settings-feedback error";
+          showError(error);
+        });
     });
 
     view.addEventListener("click", (event) => {
       const button = event.target.closest("[data-export]");
-      if (!button) return;
-      downloadJson(button.dataset.export);
+      if (button) {
+        downloadJson(button.dataset.export);
+        return;
+      }
+      if (event.target.closest("#import-backup")) {
+        $("backup-file").click();
+        return;
+      }
+      if (event.target.closest("#reset-data")) {
+        const approved = window.confirm(
+          "Delete all places, visits, news, and parking records? This cannot be undone.",
+        );
+        if (!approved) return;
+        Promise.all(
+          Object.keys(data).flatMap((collection) =>
+            data[collection].map((item) =>
+              database.collection(collection).doc(item.id).delete(),
+            ),
+          ),
+        )
+          .then(() => {
+            $("settings-feedback").textContent = "All content has been removed.";
+            $("settings-feedback").className = "settings-feedback success";
+          })
+          .catch((error) => {
+            $("settings-feedback").textContent = error.message || "Could not reset content.";
+            $("settings-feedback").className = "settings-feedback error";
+            showError(error);
+          });
+      }
+    });
+
+    $("backup-file").addEventListener("change", async () => {
+      const file = $("backup-file").files[0];
+      if (!file) return;
+      try {
+        if (file.size > 5 * 1024 * 1024) {
+          throw new Error("Backup files must be 5 MB or smaller.");
+        }
+        const payload = JSON.parse(await file.text());
+        if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+          throw new Error("Choose a valid Baguio Guide JSON backup.");
+        }
+        const collectionKeys = ["places", "visited", "news", "parking"];
+        const includedKeys = collectionKeys.filter((collection) =>
+          Object.prototype.hasOwnProperty.call(payload, collection),
+        );
+        if (
+          Object.prototype.hasOwnProperty.call(payload, "settings") &&
+          (!payload.settings || typeof payload.settings !== "object" || Array.isArray(payload.settings))
+        ) {
+          throw new Error("The backup settings record is invalid.");
+        }
+        if (
+          includedKeys.some((collection) => !Array.isArray(payload[collection])) ||
+          (includedKeys.length === 0 &&
+            (!payload.settings || typeof payload.settings !== "object"))
+        ) {
+          throw new Error("Choose a valid Baguio Guide JSON backup.");
+        }
+        for (const collection of includedKeys) {
+          if (payload[collection].some((item) => !item || typeof item !== "object" || Array.isArray(item))) {
+            throw new Error(`The ${collection} backup contains an invalid record.`);
+          }
+        }
+        if (!window.confirm("Import these records? Matching IDs will be overwritten.")) return;
+
+        const jobs = includedKeys.flatMap((collection) =>
+          payload[collection].map((record, index) => {
+            const values = { ...record };
+            const id =
+              typeof values.id === "string" && values.id
+                ? values.id
+                : `import${Date.now().toString(36)}${index}${Math.random().toString(36).slice(2, 6)}`;
+            delete values.id;
+            return database.collection(collection).doc(id).set(values);
+          }),
+        );
+        if (payload.settings && typeof payload.settings === "object" && !Array.isArray(payload.settings)) {
+          jobs.push(database.doc("settings/site").set(payload.settings));
+        }
+        await Promise.all(jobs);
+        $("settings-feedback").textContent = "Backup imported successfully.";
+        $("settings-feedback").className = "settings-feedback success";
+      } catch (error) {
+        $("settings-feedback").textContent = error.message || "Could not import this backup.";
+        $("settings-feedback").className = "settings-feedback error";
+      } finally {
+        $("backup-file").value = "";
+      }
     });
   }
 
@@ -691,12 +1353,14 @@
     } else if (kind === "news") {
       payload = data.news
         .filter((item) => (item.status || "Published") === "Published")
-        .map(({ title, date, category, summary, url }) => ({
+        .map(({ title, date, category, summary, url, publishOn, expiresOn }) => ({
           title,
           date,
           category,
           summary,
           url,
+          publishOn,
+          expiresOn,
         }));
     } else if (kind === "visited") {
       payload = {
