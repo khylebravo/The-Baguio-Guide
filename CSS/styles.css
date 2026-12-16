@@ -418,6 +418,32 @@ section h2 {
 .mapbox .leaflet-container {
   font: inherit;
 }
+.map-hold-zoom button {
+  display: block;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  background: #fff;
+  color: #222;
+  font: 700 20px/30px Arial, sans-serif;
+  text-align: center;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+}
+.map-hold-zoom button + button {
+  border-top: 1px solid #ccc;
+}
+.map-hold-zoom button:hover {
+  background: #f4f4f4;
+}
+.map-hold-zoom button:focus-visible {
+  position: relative;
+  z-index: 1;
+  outline: 2px solid var(--pine);
+  outline-offset: -2px;
+}
 .mapbox .leaflet-control-attribution {
   max-width: min(65%, 680px);
   font-size: 0.62rem;
@@ -425,7 +451,8 @@ section h2 {
   white-space: normal;
 }
 .poi-div-icon,
-.route-div-icon {
+.route-div-icon,
+.itinerary-div-icon {
   border: 0;
   background: transparent;
 }
@@ -471,6 +498,41 @@ section h2 {
 }
 .route-marker-end {
   background: #bd3b36;
+}
+.itinerary-marker {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  background: #b43d2f;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: 1rem;
+  font-weight: 800;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+}
+.itinerary-marker-location {
+  width: 42px;
+  height: 34px;
+  border-radius: 18px;
+  background: #176b4a;
+  font-size: 0.72rem;
+}
+.itinerary-stop-label {
+  padding: 4px 7px;
+  border: 1px solid #7d332b;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+  color: #17211b;
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.itinerary-stop-label::before {
+  border-right-color: #fff;
 }
 .map-discovery {
   display: grid;

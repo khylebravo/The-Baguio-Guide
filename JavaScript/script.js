@@ -362,10 +362,14 @@ let currentLocation = null;
 const mapElement = $("interactive-map");
 const mapAvailable = Boolean(window.L && mapElement);
 const map = mapAvailable
-  ? L.map(mapElement, { scrollWheelZoom: true }).setView(
-      [16.409, 120.598],
-      13,
-    )
+  ? L.map(mapElement, {
+      zoomControl: false,
+      scrollWheelZoom: false,
+      doubleClickZoom: false,
+      touchZoom: false,
+      boxZoom: false,
+      keyboard: false,
+    }).setView([16.409, 120.598], 13)
   : null;
 const mapTiles = map
   ? L.tileLayer(
@@ -377,11 +381,115 @@ const mapTiles = map
       },
     ).addTo(map)
   : null;
+function makeHoldZoomButton(direction, label) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = label;
+  button.title = `Press and hold to zoom ${direction > 0 ? "in" : "out"}`;
+  button.setAttribute(
+    "aria-label",
+    `Press and hold to zoom ${direction > 0 ? "in" : "out"}`,
+  );
+  let holdTimer = null;
+  let repeatTimer = null;
+
+  function stopZoom() {
+    if (holdTimer !== null) {
+      window.clearTimeout(holdTimer);
+      holdTimer = null;
+    }
+    if (repeatTimer !== null) {
+      window.clearInterval(repeatTimer);
+      repeatTimer = null;
+    }
+  }
+
+  function zoomStep() {
+    const zoom = map.getZoom();
+    if (
+      (direction > 0 && zoom >= map.getMaxZoom()) ||
+      (direction < 0 && zoom <= map.getMinZoom())
+    ) {
+      stopZoom();
+      return;
+    }
+    map.setZoom(zoom + direction);
+  }
+
+  function startZoom(event) {
+    if (event.type === "pointerdown" && event.button !== 0) return;
+    event.preventDefault();
+    if (holdTimer !== null || repeatTimer !== null) return;
+    holdTimer = window.setTimeout(() => {
+      holdTimer = null;
+      zoomStep();
+      repeatTimer = window.setInterval(zoomStep, 250);
+    }, 350);
+  }
+
+  button.addEventListener("pointerdown", startZoom);
+  button.addEventListener("pointerup", stopZoom);
+  button.addEventListener("pointercancel", stopZoom);
+  button.addEventListener("pointerleave", stopZoom);
+  button.addEventListener("keydown", (event) => {
+    if (event.key === " " || event.key === "Enter") startZoom(event);
+  });
+  button.addEventListener("keyup", stopZoom);
+  button.addEventListener("blur", stopZoom);
+  button.addEventListener("click", (event) => event.preventDefault());
+  window.addEventListener("blur", stopZoom);
+  return button;
+}
+
+if (map) {
+  const zoomControl = L.control({ position: "topleft" });
+  zoomControl.onAdd = () => {
+    const container = L.DomUtil.create(
+      "div",
+      "leaflet-bar leaflet-control map-hold-zoom",
+    );
+    container.append(
+      makeHoldZoomButton(1, "+"),
+      makeHoldZoomButton(-1, "−"),
+    );
+    L.DomEvent.disableClickPropagation(container);
+    L.DomEvent.disableScrollPropagation(container);
+    return container;
+  };
+  zoomControl.addTo(map);
+
+  let leftMouseButtonDown = false;
+  window.addEventListener("mousedown", (event) => {
+    if (event.button === 0) leftMouseButtonDown = true;
+  });
+  window.addEventListener("mouseup", (event) => {
+    if (event.button === 0) leftMouseButtonDown = false;
+  });
+  window.addEventListener("blur", () => {
+    leftMouseButtonDown = false;
+  });
+  mapElement.addEventListener(
+    "wheel",
+    (event) => {
+      if (!leftMouseButtonDown || event.deltaY === 0) return;
+      event.preventDefault();
+      map.setZoomAround(
+        map.mouseEventToContainerPoint(event),
+        map.getZoom() + (event.deltaY < 0 ? 1 : -1),
+      );
+    },
+    { passive: false },
+  );
+}
 const routeLineLayer = map ? L.layerGroup().addTo(map) : null;
 const routeEndpointLayer = map ? L.layerGroup().addTo(map) : null;
+const itineraryLayer = map ? L.layerGroup().addTo(map) : null;
+const itineraryRouteLayer = map ? L.layerGroup().addTo(map) : null;
 let routeSignature = "";
 let routeRequestId = 0;
 let routeRequestController = null;
+let itineraryRequestId = 0;
+let itineraryRouteController = null;
 let currentRouteMessage = "";
 
 addOption(fromSelect, "", "Choose a starting point");
@@ -693,6 +801,13 @@ async function fetchRoute(originCoordinates, destination, originName, mode, requ
 }
 
 function updateMapForSelection() {
+  if (itineraryRequestId > 0) {
+    itineraryRequestId += 1;
+    if (itineraryRouteController) itineraryRouteController.abort();
+    itineraryRouteController = null;
+  }
+  if (itineraryLayer) itineraryLayer.clearLayers();
+  if (itineraryRouteLayer) itineraryRouteLayer.clearLayers();
   const destination = findPlace(toSelect.value);
   if (!destination) return;
   if (!mapAvailable) {
@@ -782,10 +897,12 @@ if (map) {
     "The interactive map failed to load. Check your connection and refresh the page.";
 }
 
-function pinCurrentLocation() {
+function pinCurrentLocation(onLocated, onFailure) {
   if (!navigator.geolocation) {
-    locationStatus.textContent =
+    const message =
       "Location access is unavailable in this browser. Use an HTTPS page and a supported browser.";
+    locationStatus.textContent = message;
+    if (onFailure) onFailure(message);
     return;
   }
 
@@ -799,6 +916,10 @@ function pinCurrentLocation() {
       };
       fromSelect.value = currentLocationOption;
       locateMeButton.disabled = false;
+      if (onLocated) {
+        onLocated(currentLocation);
+        return;
+      }
       updateMapForSelection();
     },
     (error) => {
@@ -808,11 +929,216 @@ function pinCurrentLocation() {
         2: "Your location could not be determined. Check that location services are enabled.",
         3: "The location request timed out. Try again.",
       };
-      locationStatus.textContent =
+      const message =
         errorMessages[error.code] ||
         "Unable to determine your location. Please try again.";
+      locationStatus.textContent = message;
+      if (onFailure) onFailure(message);
     },
     { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
+  );
+}
+
+async function fetchItineraryRoute(
+  stops,
+  locationCoordinates,
+  locationError,
+  requestId,
+) {
+  const routePoints = [
+    ...(locationCoordinates ? [locationCoordinates] : []),
+    ...stops
+      .map((stop) => findPlace(stop.placeId))
+      .filter((place) => place && place.coordinates)
+      .map((place) => place.coordinates),
+  ];
+  if (routePoints.length < 2) {
+    currentRouteMessage = locationError
+      ? `Your location could not be pinned: ${locationError} Add another stop to show a route.`
+      : "Add another stop to show a driving route.";
+    renderMapStatus();
+    return;
+  }
+
+  const coordinates = routePoints
+    .map(([latitude, longitude]) => `${longitude},${latitude}`)
+    .join(";");
+  const url =
+    "https://routing.openstreetmap.de/routed-car/route/v1/driving/" +
+    `${coordinates}?overview=full&geometries=geojson&steps=false`;
+  const controller = new AbortController();
+  itineraryRouteController = controller;
+  const timeout = window.setTimeout(() => controller.abort(), 20000);
+
+  try {
+    const response = await fetch(url, { signal: controller.signal });
+    if (!response.ok) {
+      throw new Error(`Route service returned HTTP ${response.status}`);
+    }
+    const result = await response.json();
+    const route = result.routes && result.routes[0];
+    const geometry = route && route.geometry && route.geometry.coordinates;
+    if (result.code !== "Ok" || !Array.isArray(geometry) || geometry.length < 2) {
+      throw new Error("No route was returned for the itinerary stops");
+    }
+    if (requestId !== itineraryRequestId) return;
+
+    const path = geometry.map(([longitude, latitude]) => [latitude, longitude]);
+    L.polyline(path, {
+      color: "#fff",
+      weight: 9,
+      opacity: 0.9,
+      lineJoin: "round",
+    }).addTo(itineraryRouteLayer);
+    L.polyline(path, {
+      color: "#315f9b",
+      weight: 5,
+      opacity: 0.95,
+      lineJoin: "round",
+    }).addTo(itineraryRouteLayer);
+    currentRouteMessage =
+      `${locationError ? "Your location could not be pinned. " : ""}` +
+      `Driving route shown through ${stops.length} numbered stops in itinerary order.`;
+  } catch (error) {
+    if (requestId !== itineraryRequestId) return;
+    console.error("Failed to calculate the full-day itinerary route", error);
+    currentRouteMessage =
+      `${locationError ? `Your location could not be pinned: ${locationError} ` : ""}` +
+      "The driving route could not be calculated. Numbered stops still include individual directions.";
+  } finally {
+    window.clearTimeout(timeout);
+    if (itineraryRouteController === controller) {
+      itineraryRouteController = null;
+    }
+    if (requestId === itineraryRequestId) renderMapStatus();
+  }
+}
+
+function showItineraryStops(stops, locationError, requestId) {
+  if (requestId !== itineraryRequestId) return;
+  const bounds = [];
+  const locationCoordinates =
+    !locationError && currentLocation
+      ? [currentLocation.latitude, currentLocation.longitude]
+      : null;
+
+  if (locationCoordinates) {
+    L.marker(locationCoordinates, {
+      icon: L.divIcon({
+        className: "itinerary-div-icon",
+        html: '<span class="itinerary-marker itinerary-marker-location">You</span>',
+        iconSize: [42, 34],
+        iconAnchor: [21, 17],
+      }),
+      title: "Your current location",
+      alt: "Your current location",
+    })
+      .bindPopup("Your current location")
+      .addTo(itineraryLayer);
+    bounds.push(locationCoordinates);
+  }
+
+  stops.forEach((stop, index) => {
+    const place = findPlace(stop.placeId);
+    if (!place || !place.coordinates) return;
+    const marker = L.marker(place.coordinates, {
+      icon: L.divIcon({
+        className: "itinerary-div-icon",
+        html: `<span class="itinerary-marker">${index + 1}</span>`,
+        iconSize: [36, 36],
+        iconAnchor: [18, 18],
+      }),
+      title: `Stop ${index + 1}: ${place.n}`,
+      alt: `Stop ${index + 1}: ${place.n}`,
+      zIndexOffset: 1000 - index,
+    });
+    marker.bindTooltip(`Stop ${index + 1}: ${place.n}`, {
+      permanent: true,
+      direction: "right",
+      offset: [18, 0],
+      opacity: 1,
+      className: "itinerary-stop-label",
+    });
+    const popup = document.createElement("div");
+    const name = document.createElement("strong");
+    name.textContent = `Stop ${index + 1}: ${place.n}`;
+    popup.appendChild(name);
+    if (stop.time) {
+      const time = document.createElement("div");
+      time.textContent = stop.time;
+      popup.appendChild(time);
+    }
+    const previousPlace =
+      index > 0 ? findPlace(stops[index - 1].placeId) : null;
+    const origin = previousPlace
+      ? previousPlace.q
+      : locationCoordinates
+        ? `${locationCoordinates[0]},${locationCoordinates[1]}`
+        : "";
+    const directions = document.createElement("a");
+    directions.href =
+      `${googleMapsDirections}&destination=${encodeURIComponent(place.q)}` +
+      `${origin ? `&origin=${encodeURIComponent(origin)}` : ""}` +
+      "&travelmode=driving";
+    directions.target = "_blank";
+    directions.rel = "noopener noreferrer";
+    directions.textContent = "Driving directions";
+    popup.appendChild(directions);
+    marker.bindPopup(popup).addTo(itineraryLayer);
+    bounds.push(place.coordinates);
+  });
+
+  itineraryRouteLayer.clearLayers();
+  mapViewTitle.textContent = "Full-day itinerary route";
+  mapElement.setAttribute(
+    "aria-label",
+    "Map showing your current location and numbered itinerary stops in visit order",
+  );
+  currentRouteMessage = locationError
+    ? `Your location could not be pinned: ${locationError} Numbered itinerary stops are shown in visit order.`
+    : `Your location is pinned. ${stops.length} itinerary stops are numbered in visit order. Calculating the driving route…`;
+  renderMapStatus();
+  fetchItineraryRoute(stops, locationCoordinates, locationError, requestId);
+
+  if (bounds.length) {
+    window.requestAnimationFrame(() => {
+      map.invalidateSize();
+      map.fitBounds(L.latLngBounds(bounds).pad(0.18), {
+        padding: [24, 24],
+        maxZoom: 14,
+      });
+    });
+  }
+}
+
+function openFullDayRoute(stops) {
+  $("map").scrollIntoView();
+  if (!mapAvailable || !itineraryLayer) {
+    renderMapStatus();
+    return;
+  }
+
+  itineraryRequestId += 1;
+  const requestId = itineraryRequestId;
+  if (itineraryRouteController) itineraryRouteController.abort();
+  itineraryLayer.clearLayers();
+  itineraryRouteLayer.clearLayers();
+  routeRequestId += 1;
+  if (routeRequestController) routeRequestController.abort();
+  routeSignature = "";
+  routeLineLayer.clearLayers();
+  routeEndpointLayer.clearLayers();
+  activeMapCategories.clear();
+  poiLayers.forEach((layer) => {
+    if (layer && map.hasLayer(layer)) map.removeLayer(layer);
+  });
+  updateMapLayerButtons();
+  mapViewTitle.textContent = "Finding your location…";
+  currentRouteMessage = "Pinning your location before adding the itinerary stops…";
+  renderMapStatus();
+  pinCurrentLocation(
+    () => showItineraryStops(stops, null, requestId),
+    (message) => showItineraryStops(stops, message, requestId),
   );
 }
 
@@ -1319,17 +1645,15 @@ function renderItinerary() {
   const ids = day.stops.map((stop) => stop.placeId);
   const routeLink = $("fullroute");
   if (ids.length) {
-    let routeUrl = `${googleMapsDirections}&origin=${encodeURIComponent(findPlace(ids[0]).q)}&destination=${encodeURIComponent(findPlace(ids[ids.length - 1]).q)}`;
-    const waypoints = ids
-      .slice(1, -1)
-      .map((id) => findPlace(id).q)
-      .join("|");
-    if (waypoints) routeUrl += `&waypoints=${encodeURIComponent(waypoints)}`;
-    routeLink.href = `${routeUrl}&travelmode=driving`;
+    routeLink.href = "#map";
     routeLink.hidden = false;
   } else {
     routeLink.hidden = true;
   }
+  routeLink.onclick = (event) => {
+    event.preventDefault();
+    openFullDayRoute(day.stops);
+  };
 
   const timeline = $("tl");
   timeline.replaceChildren();
