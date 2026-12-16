@@ -93,6 +93,9 @@ const places = [
 
 const googleMapsDirections = "https://www.google.com/maps/dir/?api=1";
 const galleryTimers = new Set();
+const prefersReducedMotion =
+  window.matchMedia &&
+  window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const photoLightbox = document.createElement("dialog");
 const photoLightboxContent = document.createElement("div");
 const photoLightboxFrame = document.createElement("div");
@@ -198,7 +201,11 @@ function setLightboxPhotos(place, items, currentIndex) {
   photoLightboxCategory.textContent = place.c;
   photoLightboxDescription.textContent = place.d;
   photoLightboxTip.textContent = place.t;
-  photoLightboxNavigateLink.href = `${googleMapsDirections}&destination=${encodeURIComponent(place.q)}`;
+  const isPlace = Boolean(place.id && place.q);
+  photoLightboxActions.hidden = !isPlace;
+  if (isPlace) {
+    photoLightboxNavigateLink.href = `${googleMapsDirections}&destination=${encodeURIComponent(place.q)}`;
+  }
   photoLightboxDots.replaceChildren();
   photoLightboxDotButtons = items.map((_, index) => {
     const dot = document.createElement("button");
@@ -211,6 +218,68 @@ function setLightboxPhotos(place, items, currentIndex) {
   });
   showLightboxPhoto(currentIndex);
 }
+
+function openGenericPhoto(image) {
+  const figure = image.closest("figure");
+  const caption = figure?.querySelector("figcaption");
+  const title = caption?.textContent.trim() || image.alt || "Baguio photo";
+  const photoInfo = {
+    n: title,
+    c: "Baguio Guide",
+    d: image.alt || title,
+    t: "View photo",
+  };
+  setLightboxPhotos(photoInfo, [
+    { src: image.currentSrc || image.src, alt: image.alt },
+  ], 0);
+
+  if (typeof photoLightbox.showModal === "function") {
+    photoLightboxTrigger = image;
+    photoLightboxReturnScroll = {
+      left: window.scrollX,
+      top: window.scrollY,
+    };
+    image.focus({ preventScroll: true });
+    photoLightbox.showModal();
+  } else {
+    window.open(image.currentSrc || image.src, "_blank", "noopener");
+  }
+}
+
+document
+  .querySelectorAll(".product-photo, .product-photo-slide img")
+  .forEach((image) => {
+    image.tabIndex = 0;
+    image.setAttribute("role", "button");
+    image.setAttribute("aria-label", `View full-size photo: ${image.alt}`);
+    image.classList.add("interactive-photo");
+    image.addEventListener("click", () => openGenericPhoto(image));
+    image.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        openGenericPhoto(image);
+      }
+    });
+
+    if (!prefersReducedMotion) {
+      image.addEventListener("pointermove", (event) => {
+        if (event.pointerType === "touch") return;
+        const bounds = image.getBoundingClientRect();
+        const x = ((event.clientX - bounds.left) / bounds.width - 0.5) * 2;
+        const y = ((event.clientY - bounds.top) / bounds.height - 0.5) * 2;
+        image.style.setProperty("--photo-x", `${(x * 5).toFixed(2)}px`);
+        image.style.setProperty("--photo-y", `${(y * 5).toFixed(2)}px`);
+        image.style.setProperty("--photo-rotate-x", `${(-y * 2).toFixed(2)}deg`);
+        image.style.setProperty("--photo-rotate-y", `${(x * 2).toFixed(2)}deg`);
+      });
+      image.addEventListener("pointerleave", () => {
+        image.style.setProperty("--photo-x", "0px");
+        image.style.setProperty("--photo-y", "0px");
+        image.style.setProperty("--photo-rotate-x", "0deg");
+        image.style.setProperty("--photo-rotate-y", "0deg");
+      });
+    }
+  });
 
 closePhotoLightbox.addEventListener("click", () => photoLightbox.close());
 photoLightboxPrevious.addEventListener("click", () =>
@@ -310,14 +379,40 @@ if (storedTheme !== "light" && storedTheme !== "dark") {
   systemColorScheme.addEventListener("change", syncThemeToggle);
 }
 
-const heroVideo = $("hero-video");
-const prefersReducedMotion =
-  window.matchMedia &&
-  window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-if (prefersReducedMotion) {
-  heroVideo.removeAttribute("autoplay");
-  heroVideo.pause();
+const heroShowcase = document.querySelector(".hero-showcase");
+if (heroShowcase && !prefersReducedMotion) {
+  let heroFrame = 0;
+
+  heroShowcase.addEventListener("pointermove", (event) => {
+    if (event.pointerType === "touch") return;
+    const bounds = heroShowcase.getBoundingClientRect();
+    const x = ((event.clientX - bounds.left) / bounds.width - 0.5) * 2;
+    const y = ((event.clientY - bounds.top) / bounds.height - 0.5) * 2;
+
+    if (heroFrame) cancelAnimationFrame(heroFrame);
+    heroFrame = requestAnimationFrame(() => {
+      heroShowcase.style.setProperty("--hero-x", `${(x * 8).toFixed(2)}px`);
+      heroShowcase.style.setProperty("--hero-y", `${(y * 8).toFixed(2)}px`);
+    });
+  });
+
+  heroShowcase.addEventListener("pointerleave", () => {
+    if (heroFrame) cancelAnimationFrame(heroFrame);
+    heroFrame = requestAnimationFrame(() => {
+      heroShowcase.style.setProperty("--hero-x", "0px");
+      heroShowcase.style.setProperty("--hero-y", "0px");
+    });
+  });
 }
+
+document.querySelectorAll(".plan-card").forEach((card) => {
+  card.addEventListener("toggle", () => {
+    if (!card.open) return;
+    document.querySelectorAll(".plan-card[open]").forEach((openCard) => {
+      if (openCard !== card) openCard.open = false;
+    });
+  });
+});
 
 if (!prefersReducedMotion && "IntersectionObserver" in window) {
   const revealTargets = document.querySelectorAll(
