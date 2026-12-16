@@ -319,6 +319,28 @@ if (prefersReducedMotion) {
   heroVideo.pause();
 }
 
+if (!prefersReducedMotion && "IntersectionObserver" in window) {
+  const revealTargets = document.querySelectorAll(
+    "h1, h2, h3, p, a:not(.logo), button, summary, .logo-copy",
+  );
+  const scrollRevealObserver = new IntersectionObserver(
+    (entries, observer) => {
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting) return;
+        entry.target.classList.add("is-visible");
+        observer.unobserve(entry.target);
+      });
+    },
+    { rootMargin: "0px 0px -8% 0px", threshold: 0.08 },
+  );
+
+  revealTargets.forEach((element) => {
+    element.classList.add("scroll-reveal");
+    scrollRevealObserver.observe(element);
+  });
+  document.documentElement.classList.add("motion-ready");
+}
+
 function addOption(select, value, text) {
   const option = document.createElement("option");
   option.value = value;
