@@ -494,7 +494,7 @@ section h2 {
 .mapbox .leaflet-container {
   font: inherit;
 }
-.map-hold-zoom button {
+.map-zoom-control button {
   display: block;
   width: 30px;
   height: 30px;
@@ -505,16 +505,15 @@ section h2 {
   font: 700 20px/30px Arial, sans-serif;
   text-align: center;
   cursor: pointer;
-  touch-action: none;
   user-select: none;
 }
-.map-hold-zoom button + button {
+.map-zoom-control button + button {
   border-top: 1px solid #ccc;
 }
-.map-hold-zoom button:hover {
+.map-zoom-control button:hover {
   background: #f4f4f4;
 }
-.map-hold-zoom button:focus-visible {
+.map-zoom-control button:focus-visible {
   position: relative;
   z-index: 1;
   outline: 2px solid var(--pine);

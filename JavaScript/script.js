@@ -459,9 +459,9 @@ const mapAvailable = Boolean(window.L && mapElement);
 const map = mapAvailable
   ? L.map(mapElement, {
       zoomControl: false,
-      scrollWheelZoom: false,
-      doubleClickZoom: false,
-      touchZoom: false,
+      scrollWheelZoom: true,
+      doubleClickZoom: true,
+      touchZoom: true,
       boxZoom: false,
       keyboard: false,
     }).setView([16.409, 120.598], 13)
@@ -530,64 +530,22 @@ const mapTiles = map
       },
     ).addTo(map)
   : null;
-function makeHoldZoomButton(direction, label) {
+function makeZoomButton(direction, label) {
   const button = document.createElement("button");
   button.type = "button";
   button.textContent = label;
-  button.title = `Press and hold to zoom ${direction > 0 ? "in" : "out"}`;
-  button.setAttribute(
-    "aria-label",
-    `Press and hold to zoom ${direction > 0 ? "in" : "out"}`,
-  );
-  let holdTimer = null;
-  let repeatTimer = null;
-
-  function stopZoom() {
-    if (holdTimer !== null) {
-      window.clearTimeout(holdTimer);
-      holdTimer = null;
-    }
-    if (repeatTimer !== null) {
-      window.clearInterval(repeatTimer);
-      repeatTimer = null;
-    }
-  }
+  button.title = `Zoom ${direction > 0 ? "in" : "out"}`;
+  button.setAttribute("aria-label", button.title);
 
   function zoomStep() {
     const zoom = map.getZoom();
-    if (
-      (direction > 0 && zoom >= map.getMaxZoom()) ||
-      (direction < 0 && zoom <= map.getMinZoom())
-    ) {
-      stopZoom();
-      return;
-    }
+    if (direction > 0 && zoom >= map.getMaxZoom()) return;
+    if (direction < 0 && zoom <= map.getMinZoom()) return;
     map.stop();
-    map.setZoom(zoom + direction, { animate: false });
+    map.setZoom(zoom + direction);
   }
 
-  function startZoom(event) {
-    if (event.type === "pointerdown" && event.button !== 0) return;
-    event.preventDefault();
-    if (holdTimer !== null || repeatTimer !== null) return;
-    holdTimer = window.setTimeout(() => {
-      holdTimer = null;
-      zoomStep();
-      repeatTimer = window.setInterval(zoomStep, 250);
-    }, 350);
-  }
-
-  button.addEventListener("pointerdown", startZoom);
-  button.addEventListener("pointerup", stopZoom);
-  button.addEventListener("pointercancel", stopZoom);
-  button.addEventListener("pointerleave", stopZoom);
-  button.addEventListener("keydown", (event) => {
-    if (event.key === " " || event.key === "Enter") startZoom(event);
-  });
-  button.addEventListener("keyup", stopZoom);
-  button.addEventListener("blur", stopZoom);
-  button.addEventListener("click", (event) => event.preventDefault());
-  window.addEventListener("blur", stopZoom);
+  button.addEventListener("click", zoomStep);
   return button;
 }
 
@@ -596,42 +554,17 @@ if (map) {
   zoomControl.onAdd = () => {
     const container = L.DomUtil.create(
       "div",
-      "leaflet-bar leaflet-control map-hold-zoom",
+      "leaflet-bar leaflet-control map-zoom-control",
     );
     container.append(
-      makeHoldZoomButton(1, "+"),
-      makeHoldZoomButton(-1, "−"),
+      makeZoomButton(1, "+"),
+      makeZoomButton(-1, "−"),
     );
     L.DomEvent.disableClickPropagation(container);
     L.DomEvent.disableScrollPropagation(container);
     return container;
   };
   zoomControl.addTo(map);
-
-  let leftMouseButtonDown = false;
-  window.addEventListener("mousedown", (event) => {
-    if (event.button === 0) leftMouseButtonDown = true;
-  });
-  window.addEventListener("mouseup", (event) => {
-    if (event.button === 0) leftMouseButtonDown = false;
-  });
-  window.addEventListener("blur", () => {
-    leftMouseButtonDown = false;
-  });
-  mapElement.addEventListener(
-    "wheel",
-    (event) => {
-      if (!leftMouseButtonDown || event.deltaY === 0) return;
-      event.preventDefault();
-      map.stop();
-      map.setZoomAround(
-        map.mouseEventToContainerPoint(event),
-        map.getZoom() + (event.deltaY < 0 ? 1 : -1),
-        { animate: false },
-      );
-    },
-    { passive: false },
-  );
 }
 if (map) {
   if ("ResizeObserver" in window) {
