@@ -466,6 +466,60 @@ const map = mapAvailable
       keyboard: false,
     }).setView([16.409, 120.598], 13)
   : null;
+const mapPlacePanel = document.createElement("aside");
+mapPlacePanel.className = "map-place-panel";
+mapPlacePanel.setAttribute("role", "dialog");
+mapPlacePanel.setAttribute("aria-modal", "false");
+mapPlacePanel.setAttribute("aria-labelledby", "map-place-panel-title");
+mapPlacePanel.hidden = true;
+const mapPlacePanelHeader = document.createElement("div");
+mapPlacePanelHeader.className = "map-place-panel-header";
+const mapPlacePanelTitle = document.createElement("strong");
+mapPlacePanelTitle.id = "map-place-panel-title";
+const mapPlacePanelClose = document.createElement("button");
+mapPlacePanelClose.className = "map-place-panel-close";
+mapPlacePanelClose.type = "button";
+mapPlacePanelClose.setAttribute("aria-label", "Close map details");
+mapPlacePanelClose.textContent = "×";
+const mapPlacePanelContent = document.createElement("div");
+mapPlacePanelContent.className = "map-place-panel-content";
+mapPlacePanelHeader.append(mapPlacePanelTitle, mapPlacePanelClose);
+mapPlacePanel.append(mapPlacePanelHeader, mapPlacePanelContent);
+if (map) $("mapbox").appendChild(mapPlacePanel);
+
+let mapPlacePanelTrigger = null;
+
+function openMapPlacePanel(title, content, marker) {
+  mapPlacePanelTitle.textContent = title;
+  mapPlacePanelContent.replaceChildren(content);
+  mapPlacePanelContent.scrollTop = 0;
+  mapPlacePanel.hidden = false;
+  mapPlacePanelTrigger = marker;
+  mapPlacePanelClose.focus({ preventScroll: true });
+}
+
+function closeMapPlacePanel(restoreFocus) {
+  if (restoreFocus === undefined) restoreFocus = true;
+  mapPlacePanel.hidden = true;
+  mapPlacePanelContent.replaceChildren();
+  const markerElement =
+    mapPlacePanelTrigger && mapPlacePanelTrigger.getElement();
+  mapPlacePanelTrigger = null;
+  if (restoreFocus && markerElement && markerElement.isConnected) {
+    markerElement.focus({ preventScroll: true });
+  }
+}
+
+mapPlacePanelClose.addEventListener("click", () => closeMapPlacePanel());
+window.addEventListener("keydown", (event) => {
+  if (
+    event.key === "Escape" &&
+    !mapPlacePanel.hidden &&
+    !photoLightbox.open
+  ) {
+    closeMapPlacePanel();
+  }
+});
 const mapTiles = map
   ? L.tileLayer(
       "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
@@ -508,7 +562,8 @@ function makeHoldZoomButton(direction, label) {
       stopZoom();
       return;
     }
-    map.setZoom(zoom + direction);
+    map.stop();
+    map.setZoom(zoom + direction, { animate: false });
   }
 
   function startZoom(event) {
@@ -568,23 +623,42 @@ if (map) {
     (event) => {
       if (!leftMouseButtonDown || event.deltaY === 0) return;
       event.preventDefault();
+      map.stop();
       map.setZoomAround(
         map.mouseEventToContainerPoint(event),
         map.getZoom() + (event.deltaY < 0 ? 1 : -1),
+        { animate: false },
       );
     },
     { passive: false },
   );
 }
+if (map) {
+  if ("ResizeObserver" in window) {
+    const mapResizeObserver = new ResizeObserver(() => {
+      map.invalidateSize({ pan: false });
+    });
+    mapResizeObserver.observe(mapElement);
+  } else {
+    window.addEventListener("resize", () => {
+      map.invalidateSize({ pan: false });
+    });
+  }
+}
 const routeLineLayer = map ? L.layerGroup().addTo(map) : null;
 const routeEndpointLayer = map ? L.layerGroup().addTo(map) : null;
 const itineraryLayer = map ? L.layerGroup().addTo(map) : null;
 const itineraryRouteLayer = map ? L.layerGroup().addTo(map) : null;
+const itinerarySelectedRouteLayer = map ? L.layerGroup().addTo(map) : null;
 let routeSignature = "";
 let routeRequestId = 0;
 let routeRequestController = null;
 let itineraryRequestId = 0;
 let itineraryRouteController = null;
+let itineraryStopRoutes = [];
+let itineraryRouteReady = false;
+let itineraryRouteFailed = false;
+let selectedItineraryStopIndex = null;
 let currentRouteMessage = "";
 
 addOption(fromSelect, "", "Choose a starting point");
@@ -896,6 +970,7 @@ async function fetchRoute(originCoordinates, destination, originName, mode, requ
 }
 
 function updateMapForSelection() {
+  closeMapPlacePanel(false);
   if (itineraryRequestId > 0) {
     itineraryRequestId += 1;
     if (itineraryRouteController) itineraryRouteController.abort();
@@ -903,6 +978,11 @@ function updateMapForSelection() {
   }
   if (itineraryLayer) itineraryLayer.clearLayers();
   if (itineraryRouteLayer) itineraryRouteLayer.clearLayers();
+  if (itinerarySelectedRouteLayer) itinerarySelectedRouteLayer.clearLayers();
+  itineraryStopRoutes = [];
+  itineraryRouteReady = false;
+  itineraryRouteFailed = false;
+  selectedItineraryStopIndex = null;
   const destination = findPlace(toSelect.value);
   if (!destination) return;
   if (!mapAvailable) {
@@ -1034,6 +1114,57 @@ function pinCurrentLocation(onLocated, onFailure) {
   );
 }
 
+function getItineraryLegPath(leg) {
+  if (!leg || !Array.isArray(leg.steps)) return null;
+  const path = [];
+  leg.steps.forEach((step) => {
+    const coordinates = step.geometry && step.geometry.coordinates;
+    if (!Array.isArray(coordinates)) return;
+    coordinates.forEach(([longitude, latitude]) => {
+      const previous = path[path.length - 1];
+      if (
+        !previous ||
+        previous[0] !== latitude ||
+        previous[1] !== longitude
+      ) {
+        path.push([latitude, longitude]);
+      }
+    });
+  });
+  return path.length > 1 ? path : null;
+}
+
+function highlightItineraryStopRoute(index) {
+  if (!itinerarySelectedRouteLayer || !itineraryStopRoutes[index]) return;
+  selectedItineraryStopIndex = index;
+  itinerarySelectedRouteLayer.clearLayers();
+  const stopRoute = itineraryStopRoutes[index];
+  if (!itineraryRouteReady) {
+    currentRouteMessage = `Calculating the route to Stop ${index + 1}: ${stopRoute.destination}…`;
+  } else if (!stopRoute.path) {
+    currentRouteMessage = itineraryRouteFailed
+      ? `The route to Stop ${index + 1}: ${stopRoute.destination} could not be calculated.`
+      : `No route segment is available for Stop ${index + 1}: ${stopRoute.destination}.`;
+  } else {
+    L.polyline(stopRoute.path, {
+      color: "#fff",
+      weight: 10,
+      opacity: 0.95,
+      lineJoin: "round",
+    }).addTo(itinerarySelectedRouteLayer);
+    L.polyline(stopRoute.path, {
+      color: "#e56f35",
+      weight: 6,
+      opacity: 1,
+      lineJoin: "round",
+    }).addTo(itinerarySelectedRouteLayer);
+    currentRouteMessage =
+      `Highlighted route from ${stopRoute.origin} to Stop ${index + 1}: ` +
+      `${stopRoute.destination}.`;
+  }
+  renderMapStatus();
+}
+
 async function fetchItineraryRoute(
   stops,
   locationCoordinates,
@@ -1048,9 +1179,14 @@ async function fetchItineraryRoute(
       .map((place) => place.coordinates),
   ];
   if (routePoints.length < 2) {
+    itineraryRouteReady = true;
+    itineraryRouteFailed = false;
     currentRouteMessage = locationError
       ? `Your location could not be pinned: ${locationError} Add another stop to show a route.`
       : "Add another stop to show a driving route.";
+    if (selectedItineraryStopIndex !== null) {
+      highlightItineraryStopRoute(selectedItineraryStopIndex);
+    }
     renderMapStatus();
     return;
   }
@@ -1060,7 +1196,7 @@ async function fetchItineraryRoute(
     .join(";");
   const url =
     "https://routing.openstreetmap.de/routed-car/route/v1/driving/" +
-    `${coordinates}?overview=full&geometries=geojson&steps=false`;
+    `${coordinates}?overview=full&geometries=geojson&steps=true`;
   const controller = new AbortController();
   itineraryRouteController = controller;
   const timeout = window.setTimeout(() => controller.abort(), 20000);
@@ -1073,7 +1209,14 @@ async function fetchItineraryRoute(
     const result = await response.json();
     const route = result.routes && result.routes[0];
     const geometry = route && route.geometry && route.geometry.coordinates;
-    if (result.code !== "Ok" || !Array.isArray(geometry) || geometry.length < 2) {
+    const legs = route && route.legs;
+    if (
+      result.code !== "Ok" ||
+      !Array.isArray(geometry) ||
+      geometry.length < 2 ||
+      !Array.isArray(legs) ||
+      legs.length < routePoints.length - 1
+    ) {
       throw new Error("No route was returned for the itinerary stops");
     }
     if (requestId !== itineraryRequestId) return;
@@ -1091,21 +1234,46 @@ async function fetchItineraryRoute(
       opacity: 0.95,
       lineJoin: "round",
     }).addTo(itineraryRouteLayer);
+    itineraryRouteReady = true;
+    itineraryRouteFailed = false;
+    itineraryStopRoutes = stops.map((stop, index) => {
+      const legIndex = locationCoordinates ? index : index - 1;
+      const leg = legIndex >= 0 ? legs[legIndex] : null;
+      const previousPlace =
+        index > 0 ? findPlace(stops[index - 1].placeId) : null;
+      return {
+        origin: previousPlace
+          ? previousPlace.n
+          : locationCoordinates
+            ? "your location"
+            : null,
+        destination: findPlace(stop.placeId).n,
+        path: getItineraryLegPath(leg),
+      };
+    });
     currentRouteMessage =
       `${locationError ? "Your location could not be pinned. " : ""}` +
       `Driving route shown through ${stops.length} numbered stops in itinerary order.`;
   } catch (error) {
     if (requestId !== itineraryRequestId) return;
     console.error("Failed to calculate the full-day itinerary route", error);
+    itineraryRouteReady = true;
+    itineraryRouteFailed = true;
     currentRouteMessage =
       `${locationError ? `Your location could not be pinned: ${locationError} ` : ""}` +
-      "The driving route could not be calculated. Numbered stops still include individual directions.";
+      "The driving route could not be calculated.";
   } finally {
     window.clearTimeout(timeout);
     if (itineraryRouteController === controller) {
       itineraryRouteController = null;
     }
-    if (requestId === itineraryRequestId) renderMapStatus();
+    if (requestId === itineraryRequestId) {
+      if (selectedItineraryStopIndex !== null) {
+        highlightItineraryStopRoute(selectedItineraryStopIndex);
+      } else {
+        renderMapStatus();
+      }
+    }
   }
 }
 
@@ -1116,9 +1284,35 @@ function showItineraryStops(stops, locationError, requestId) {
     !locationError && currentLocation
       ? [currentLocation.latitude, currentLocation.longitude]
       : null;
+  itineraryRouteReady = false;
+  itineraryRouteFailed = false;
+  selectedItineraryStopIndex = null;
+  itineraryStopRoutes = stops.map((stop, index) => {
+    const previousPlace =
+      index > 0 ? findPlace(stops[index - 1].placeId) : null;
+    return {
+      origin: previousPlace
+        ? previousPlace.n
+        : locationCoordinates
+          ? "your location"
+          : null,
+      destination: findPlace(stop.placeId).n,
+      path: null,
+    };
+  });
+  itinerarySelectedRouteLayer.clearLayers();
 
   if (locationCoordinates) {
-    L.marker(locationCoordinates, {
+    const locationCard = document.createElement("article");
+    locationCard.className = "itinerary-place-card";
+    const locationTitle = document.createElement("h3");
+    locationTitle.textContent = "Your current location";
+    const locationDescription = document.createElement("p");
+    locationDescription.className = "itinerary-place-description";
+    locationDescription.textContent =
+      "Starting point for your full-day itinerary route.";
+    locationCard.append(locationTitle, locationDescription);
+    const locationMarker = L.marker(locationCoordinates, {
       icon: L.divIcon({
         className: "itinerary-div-icon",
         html: '<span class="itinerary-marker itinerary-marker-location">You</span>',
@@ -1128,8 +1322,10 @@ function showItineraryStops(stops, locationError, requestId) {
       title: "Your current location",
       alt: "Your current location",
     })
-      .bindPopup("Your current location")
       .addTo(itineraryLayer);
+    locationMarker.on("click", () => {
+      openMapPlacePanel("Your location", locationCard, locationMarker);
+    });
     bounds.push(locationCoordinates);
   }
 
@@ -1154,36 +1350,70 @@ function showItineraryStops(stops, locationError, requestId) {
       opacity: 1,
       className: "itinerary-stop-label",
     });
-    const popup = document.createElement("div");
-    const name = document.createElement("strong");
-    name.textContent = `Stop ${index + 1}: ${place.n}`;
-    popup.appendChild(name);
+    const popup = document.createElement("article");
+    popup.className = "itinerary-place-card";
+    const photos = document.createElement("div");
+    photos.className = "itinerary-place-photos";
+    photos.setAttribute("role", "group");
+    photos.setAttribute("aria-label", `${place.n} photos`);
+    place.images.forEach((filename, photoIndex) => {
+      const image = document.createElement("img");
+      image.className = "itinerary-place-photo";
+      image.src = `../Images/${filename}`;
+      image.alt = `${place.n} photo ${photoIndex + 1}`;
+      image.loading = "lazy";
+      photos.appendChild(image);
+    });
+    const category = document.createElement("span");
+    category.className = "itinerary-place-category";
+    category.textContent = place.c;
+    const name = document.createElement("h3");
+    name.textContent = place.n;
+    const description = document.createElement("p");
+    description.className = "itinerary-place-description";
+    description.textContent = place.d;
+    const tip = document.createElement("p");
+    tip.className = "itinerary-place-tip";
+    tip.textContent = place.t;
+    popup.append(photos, category, name, description, tip);
     if (stop.time) {
-      const time = document.createElement("div");
-      time.textContent = stop.time;
-      popup.appendChild(time);
+      const plannedTime = document.createElement("p");
+      plannedTime.className = "itinerary-place-time";
+      plannedTime.textContent = `Planned visit: ${stop.time}`;
+      popup.appendChild(plannedTime);
     }
-    const previousPlace =
-      index > 0 ? findPlace(stops[index - 1].placeId) : null;
-    const origin = previousPlace
-      ? previousPlace.q
-      : locationCoordinates
-        ? `${locationCoordinates[0]},${locationCoordinates[1]}`
-        : "";
-    const directions = document.createElement("a");
-    directions.href =
-      `${googleMapsDirections}&destination=${encodeURIComponent(place.q)}` +
-      `${origin ? `&origin=${encodeURIComponent(origin)}` : ""}` +
-      "&travelmode=driving";
-    directions.target = "_blank";
-    directions.rel = "noopener noreferrer";
-    directions.textContent = "Driving directions";
-    popup.appendChild(directions);
-    marker.bindPopup(popup).addTo(itineraryLayer);
+    const routeInfo = document.createElement("div");
+    routeInfo.className = "itinerary-stop-route";
+    const routeTitle = document.createElement("strong");
+    routeTitle.textContent = `Route to Stop ${index + 1}`;
+    const routeOrigin = document.createElement("p");
+    routeOrigin.textContent = itineraryStopRoutes[index].origin
+      ? `From ${itineraryStopRoutes[index].origin}`
+      : "This is the first planned stop.";
+    routeInfo.append(routeTitle, routeOrigin);
+    if (itineraryStopRoutes[index].origin) {
+      const highlightButton = document.createElement("button");
+      highlightButton.className = "itinerary-stop-route-button";
+      highlightButton.type = "button";
+      highlightButton.textContent = "Highlight route on map";
+      highlightButton.addEventListener("click", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        highlightItineraryStopRoute(index);
+      });
+      routeInfo.appendChild(highlightButton);
+    }
+    popup.appendChild(routeInfo);
+    marker.on("click", () => {
+      openMapPlacePanel(`Stop ${index + 1}: ${place.n}`, popup, marker);
+      highlightItineraryStopRoute(index);
+    });
+    marker.addTo(itineraryLayer);
     bounds.push(place.coordinates);
   });
 
   itineraryRouteLayer.clearLayers();
+  itinerarySelectedRouteLayer.clearLayers();
   mapViewTitle.textContent = "Full-day itinerary route";
   mapElement.setAttribute(
     "aria-label",
@@ -1208,6 +1438,7 @@ function showItineraryStops(stops, locationError, requestId) {
 
 function openFullDayRoute(stops) {
   $("map").scrollIntoView();
+  closeMapPlacePanel(false);
   if (!mapAvailable || !itineraryLayer) {
     renderMapStatus();
     return;
@@ -1218,6 +1449,11 @@ function openFullDayRoute(stops) {
   if (itineraryRouteController) itineraryRouteController.abort();
   itineraryLayer.clearLayers();
   itineraryRouteLayer.clearLayers();
+  itinerarySelectedRouteLayer.clearLayers();
+  itineraryStopRoutes = [];
+  itineraryRouteReady = false;
+  itineraryRouteFailed = false;
+  selectedItineraryStopIndex = null;
   routeRequestId += 1;
   if (routeRequestController) routeRequestController.abort();
   routeSignature = "";
