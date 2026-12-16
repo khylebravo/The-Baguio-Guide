@@ -290,7 +290,12 @@ function currentTheme() {
 }
 
 function syncThemeToggle() {
-  themeToggle.setAttribute("aria-checked", String(currentTheme() === "dark"));
+  const isDark = currentTheme() === "dark";
+  themeToggle.setAttribute("aria-checked", String(isDark));
+  themeToggle.setAttribute(
+    "aria-label",
+    isDark ? "Switch to light mode" : "Switch to dark mode",
+  );
 }
 
 themeToggle.addEventListener("click", () => {
@@ -1617,7 +1622,25 @@ function describeWeather(code) {
   return ["Current conditions", "⛅"];
 }
 
+function weatherAnimationType(code) {
+  if (code === 0) return "clear";
+  if (code === 1 || code === 2) return "partly-cloudy";
+  if (code === 3) return "cloudy";
+  if (code === 45 || code === 48) return "fog";
+  if (code >= 51 && code <= 57) return "drizzle";
+  if ((code >= 61 && code <= 67) || (code >= 80 && code <= 82)) return "rain";
+  if ((code >= 71 && code <= 77) || (code >= 85 && code <= 86)) return "snow";
+  if (code >= 95) return "storm";
+  return "cloudy";
+}
+
 async function loadBaguioWeather() {
+  const weatherCard = $("weather");
+  const weatherUpdated = $("weather-updated");
+  weatherCard.classList.add("is-loading");
+  weatherCard.setAttribute("aria-busy", "true");
+  weatherUpdated.textContent = "Updating live conditions…";
+
   try {
     const response = await fetch(weatherUrl);
     if (!response.ok) throw new Error("Weather request failed");
@@ -1629,6 +1652,7 @@ async function loadBaguioWeather() {
     $("weather-temp").textContent = `${Math.round(current.temperature_2m)} °C`;
     $("weather-condition").textContent = condition;
     $("weather-icon").textContent = icon;
+    weatherCard.dataset.weather = weatherAnimationType(current.weather_code);
     $("weather-feels").textContent =
       `${Math.round(current.apparent_temperature)} °C`;
     $("weather-humidity").textContent =
@@ -1637,13 +1661,21 @@ async function loadBaguioWeather() {
       `${Math.round(current.wind_speed_10m)} km/h`;
 
     const updated = new Date(current.time);
-    $("weather-updated").textContent =
+    weatherUpdated.textContent =
       `Updated ${updated.toLocaleTimeString("en-PH", { hour: "numeric", minute: "2-digit" })} · Manila time`;
+    weatherCard.classList.remove("is-updating");
+    void weatherCard.offsetWidth;
+    weatherCard.classList.add("is-updating");
+    window.setTimeout(() => weatherCard.classList.remove("is-updating"), 900);
   } catch (error) {
     $("weather-temp").textContent = "Unavailable";
     $("weather-condition").textContent = "Could not load live weather";
     $("weather-icon").textContent = "—";
-    $("weather-updated").textContent = "Please check your connection";
+    weatherCard.dataset.weather = "cloudy";
+    weatherUpdated.textContent = "Please check your connection";
+  } finally {
+    weatherCard.classList.remove("is-loading");
+    weatherCard.setAttribute("aria-busy", "false");
   }
 }
 
@@ -1881,8 +1913,15 @@ function closeAuth() {
     authReturnFocus.focus();
 }
 
-$("open-login").addEventListener("click", () => openAuth("login"));
-$("open-signup").addEventListener("click", () => openAuth("signup"));
+const accountMenu = document.querySelector(".account-menu");
+function openAuthFromAccount(mode) {
+  accountMenu.open = false;
+  accountMenu.querySelector("summary").focus();
+  openAuth(mode);
+}
+
+$("open-login").addEventListener("click", () => openAuthFromAccount("login"));
+$("open-signup").addEventListener("click", () => openAuthFromAccount("signup"));
 $("auth-close").addEventListener("click", closeAuth);
 $("login-tab").addEventListener("click", () => setAuthMode("login"));
 $("signup-tab").addEventListener("click", () => setAuthMode("signup"));

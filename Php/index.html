@@ -61,7 +61,10 @@
       <div class="wrap bar">
         <a class="logo" href="#top">
           <img src="../Images/logo.png" alt="" width="40" height="28" />
-          <span class="logo-name">The Baguio <span>Guide</span></span>
+          <span class="logo-copy">
+            <span class="logo-name">The Baguio Guide</span>
+            <span class="logo-tagline">Travel Guide &amp; Local Discoveries</span>
+          </span>
         </a>
         <nav aria-label="Main">
           <a href="#map">Map</a>
@@ -86,17 +89,41 @@
             type="button"
             role="switch"
             aria-checked="false"
-            aria-label="Dark mode"
+            aria-label="Switch to dark mode"
           >
             <span class="theme-toggle-track" aria-hidden="true">
+              <span class="theme-icon theme-icon-sun">☀</span>
+              <span class="theme-icon theme-icon-moon">☾</span>
               <span class="theme-toggle-thumb"></span>
             </span>
-            <span>Dark mode</span>
+            <span class="theme-label">Theme</span>
           </button>
-          <button class="auth-link" id="open-login" type="button">Log in</button
-          ><button class="btn auth-signup" id="open-signup" type="button">
-            Sign up
-          </button>
+          <details class="account-menu">
+            <summary aria-label="Account options" title="Account">
+              <svg
+                class="account-icon"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+                focusable="false"
+              >
+                <circle cx="12" cy="8" r="3.25" />
+                <path d="M5.5 20c.45-3.7 2.8-5.7 6.5-5.7s6.05 2 6.5 5.7" />
+              </svg>
+              <span class="account-label">Account</span>
+            </summary>
+            <div class="account-menu-panel">
+              <button class="account-menu-action" id="open-login" type="button">
+                Log in
+              </button>
+              <button
+                class="account-menu-action account-menu-signup"
+                id="open-signup"
+                type="button"
+              >
+                Sign up
+              </button>
+            </div>
+          </details>
         </div>
       </div>
     </header>
@@ -136,24 +163,24 @@
             <a class="btn" href="#map">Open the map</a> &nbsp;
             <a class="btn alt" href="#places">Browse places</a>
           </p>
-          <div class="facts">
-            <div class="fact">
-              <b>~1,540 m</b><small>Elevation above sea level</small>
-            </div>
-            <div class="fact">
-              <b>15–23 °C</b><small>Typical year-round range</small>
-            </div>
-            <div class="fact"><b>~250 km</b><small>North of Manila</small></div>
-            <div class="fact">
-              <b>Nov–May</b><small>Driest, best months</small>
-            </div>
-          </div>
-          <div class="weather-card" id="weather" aria-live="polite">
+          <div
+            class="weather-card is-updating"
+            id="weather"
+            aria-live="polite"
+            aria-busy="true"
+            data-weather="cloudy"
+          >
             <div class="weather-main">
               <span class="weather-icon" id="weather-icon" aria-hidden="true"
                 >⛅</span
               >
-              <div><small>Live weather in</small><b>Baguio City</b></div>
+              <div>
+                <small class="weather-kicker"
+                  ><span class="weather-live-dot" aria-hidden="true"></span>Live
+                  weather</small
+                >
+                <b>Baguio City</b>
+              </div>
             </div>
             <div class="weather-reading">
               <strong id="weather-temp">-- °C</strong
@@ -169,7 +196,7 @@
               <span><small>Wind</small><b id="weather-wind">-- km/h</b></span>
             </div>
             <time class="weather-updated" id="weather-updated"
-              >Checking live conditions…</time
+              >Updating live conditions…</time
             >
           </div>
         </div>
