@@ -29,6 +29,8 @@ Test it: open http://127.0.0.1:3000/api/health
 | POST   | /api/auth/login          | email, password. May start SMS MFA                |
 | POST   | /api/auth/login/mfa/verify | challenge, OTP. Completes SMS MFA login        |
 | POST   | /api/auth/otp/request    | Request email signup or SMS login OTP             |
+| POST   | /api/auth/password-reset/request | Request a reset OTP at a verified email or phone |
+| POST   | /api/auth/password-reset/confirm | Verify reset OTP and set a new password         |
 | POST   | /api/auth/login/sms      | phone, password, OTP. Verifies phone and signs in |
 | POST   | /api/auth/logout         | Revokes the session and clears the cookie        |
 | GET    | /api/auth/me             | Returns the logged-in user (needs login)          |
@@ -48,7 +50,10 @@ Signup requires an email OTP before the account is created. SMS sign-in requires
 the account password and SMS OTP; successful verification marks the phone as
 verified and enables MFA for that account. Password sign-in for an account
 with a verified phone requires a second SMS code. Configure the SMS provider
-before enabling phone verification.
+before enabling phone verification. Password recovery can send an OTP to the
+account's verified email or verified phone; the account email identifies the
+account, and unverified contact details cannot be used for recovery. A
+successful password reset revokes the account's existing sessions.
 Verification codes are stored as keyed hashes in the `otp_verifications`
 collection, expire after five minutes, and allow at most five guesses. This
 separate collection avoids conflicting with the legacy `verifications`

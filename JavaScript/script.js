@@ -2450,6 +2450,7 @@ chatHeader.addEventListener("pointerup", (event) => {
 const authOverlay = $("auth-overlay");
 const authDialog = authOverlay.querySelector(".auth-dialog");
 const authForm = $("auth-form");
+const passwordResetForm = $("password-reset-form");
 const authMessage = $("auth-message");
 const authSms = $("auth-sms");
 let mfaChallenge = null;
@@ -2462,6 +2463,7 @@ const AUTH_API_BASE =
   window.AUTH_API_BASE || `http://${authApiHost}:3000/api/auth`;
 let authMode = "login";
 let authReturnFocus = null;
+let resetOtpRequested = false;
 
 async function authApiRequest(path, payload) {
   const csrfResponse = await fetch(`${AUTH_API_BASE}/csrf`, {
@@ -2637,7 +2639,9 @@ function clearAuthFieldErrors() {
 function setAuthMode(mode) {
   authMode = mode;
   mfaChallenge = null;
+  showPasswordReset(false);
   const isSignup = mode === "signup";
+  $("forgot-password").hidden = isSignup;
   if (isSignup && !authDialog.classList.contains("is-signup")) {
     authDialog.style.setProperty(
       "--auth-login-height",
@@ -2675,6 +2679,7 @@ function setAuthMode(mode) {
 }
 
 function showSmsOptions(show) {
+  showPasswordReset(false);
   authSms.hidden = !show;
   $("auth-tabs").hidden = show;
   $("auth-providers").hidden = show;
@@ -2688,8 +2693,48 @@ function showSmsOptions(show) {
   }
 }
 
+function showPasswordReset(show) {
+  const isReset = Boolean(show);
+  $("auth-tabs").hidden = isReset;
+  $("auth-providers").hidden = isReset;
+  document.querySelector(".auth-divider").hidden = isReset;
+  authForm.hidden = isReset;
+  passwordResetForm.hidden = !isReset;
+  authSwitch.hidden = isReset;
+  authSms.hidden = true;
+  if (isReset) {
+    passwordResetForm.reset();
+    resetOtpRequested = false;
+    $("reset-verification-fields").hidden = true;
+    [
+      "reset-email",
+      "reset-otp",
+      "reset-password",
+      "reset-password-confirm",
+    ].forEach((inputId) => {
+      $(inputId).classList.remove("is-invalid");
+      $(inputId).setAttribute("aria-invalid", "false");
+    });
+    [
+      "reset-email-error",
+      "reset-otp-error",
+      "reset-password-error",
+      "reset-password-confirm-error",
+    ].forEach((errorId) => {
+      $(errorId).textContent = "";
+    });
+    $("auth-title").textContent = "Reset your password";
+    $("auth-subtitle").textContent =
+      "Choose where to receive a code for your verified account contact.";
+    $("reset-email").value = $("auth-email").value.trim();
+    $("reset-message").textContent = "";
+    $("reset-email").focus();
+  }
+}
+
 function openAuth(mode) {
   authReturnFocus = document.activeElement;
+  showPasswordReset(false);
   showSmsOptions(false);
   authOverlay.hidden = false;
   if (mode === "signup") setAuthMode("login");
@@ -2714,6 +2759,13 @@ function openAuthFromAccount(mode) {
 $("open-login").addEventListener("click", () => openAuthFromAccount("login"));
 $("open-signup").addEventListener("click", () => openAuthFromAccount("signup"));
 $("auth-close").addEventListener("click", closeAuth);
+$("forgot-password").addEventListener("click", () => showPasswordReset(true));
+$("reset-back").addEventListener("click", () => {
+  showPasswordReset(false);
+  $("auth-title").textContent = "Welcome back";
+  $("auth-subtitle").textContent = "Log in to continue planning your visit.";
+  $("auth-email").focus();
+});
 $("login-tab").addEventListener("click", () => setAuthMode("login"));
 $("signup-tab").addEventListener("click", () => setAuthMode("signup"));
 $("sms-back").addEventListener("click", () => showSmsOptions(false));
@@ -2766,6 +2818,136 @@ $("sms-send-otp").addEventListener("click", async () => {
     button.disabled = false;
   }
 });
+
+function clearResetRequest(message = "") {
+  resetOtpRequested = false;
+  $("reset-verification-fields").hidden = true;
+  $("reset-otp").value = "";
+  $("reset-message").textContent = message;
+}
+
+function resetDeliveryChannel() {
+  return passwordResetForm.querySelector(
+    'input[name="reset-channel"]:checked',
+  ).value;
+}
+
+function validateResetEmail() {
+  const input = $("reset-email");
+  const email = input.value.trim();
+  const valid =
+    email.length >= 6 &&
+    email.length <= 50 &&
+    /^[A-Z0-9!#$%&'*+/=?^_`{|}~-]+(?:\.[A-Z0-9!#$%&'*+/=?^_`{|}~-]+)*@(?:[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?\.)+[A-Z0-9](?:[A-Z0-9-]{0,61}[A-Z0-9])?$/i.test(email);
+  input.classList.toggle("is-invalid", !valid);
+  input.setAttribute("aria-invalid", String(!valid));
+  $("reset-email-error").textContent = valid ? "" : "Enter a valid account email address.";
+  return valid;
+}
+
+$("reset-email").addEventListener("input", () => {
+  validateResetEmail();
+  if (resetOtpRequested) clearResetRequest("Request a new code for this email address.");
+});
+passwordResetForm
+  .querySelectorAll('input[name="reset-channel"]')
+  .forEach((input) =>
+    input.addEventListener("change", () =>
+      clearResetRequest("Request a new code for this delivery option."),
+    ),
+  );
+$("reset-otp").addEventListener("input", (event) => {
+  event.target.value = event.target.value.replace(/\D/g, "");
+  const invalid = !/^\d{6}$/.test(event.target.value);
+  event.target.classList.toggle("is-invalid", invalid);
+  $("reset-otp-error").textContent = invalid ? "Enter the 6-digit code." : "";
+});
+
+$("reset-send-code").addEventListener("click", async () => {
+  $("reset-message").textContent = "";
+  if (!validateResetEmail()) {
+    $("reset-email").focus();
+    return;
+  }
+  const button = $("reset-send-code");
+  button.disabled = true;
+  try {
+    const data = await authApiRequest("/password-reset/request", {
+      email: $("reset-email").value.trim(),
+      channel: resetDeliveryChannel(),
+    });
+    resetOtpRequested = true;
+    $("reset-verification-fields").hidden = false;
+    $("reset-message").textContent = data.message;
+    $("reset-otp").focus();
+  } catch (error) {
+    $("reset-message").textContent = authErrorMessage(error);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+passwordResetForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  $("reset-message").textContent = "";
+  if (!validateResetEmail()) {
+    $("reset-email").focus();
+    return;
+  }
+  if (!resetOtpRequested) {
+    $("reset-message").textContent = "Request a verification code first.";
+    $("reset-send-code").focus();
+    return;
+  }
+  const otp = $("reset-otp").value.trim();
+  const password = $("reset-password").value;
+  const confirmation = $("reset-password-confirm").value;
+  if (!/^\d{6}$/.test(otp)) {
+    $("reset-otp-error").textContent = "Enter the 6-digit code.";
+    $("reset-otp").focus();
+    return;
+  }
+  if (
+    Array.from(password).length < 12 ||
+    new TextEncoder().encode(password).length > 72
+  ) {
+    $("reset-password-error").textContent =
+      "Password must be at least 12 characters and no more than 72 UTF-8 bytes.";
+    $("reset-password").focus();
+    return;
+  }
+  $("reset-password-error").textContent = "";
+  if (confirmation !== password) {
+    $("reset-password-confirm-error").textContent = "Passwords do not match.";
+    $("reset-password-confirm").focus();
+    return;
+  }
+  $("reset-password-confirm-error").textContent = "";
+
+  const button = $("reset-submit");
+  button.disabled = true;
+  try {
+    const data = await authApiRequest("/password-reset/confirm", {
+      email: $("reset-email").value.trim(),
+      channel: resetDeliveryChannel(),
+      otp,
+      password,
+    });
+    const email = $("reset-email").value.trim();
+    clearResetRequest();
+    passwordResetForm.reset();
+    showPasswordReset(false);
+    setAuthMode("login");
+    $("auth-email").value = email;
+    setAuthMessage(data.message);
+    $("auth-password").focus();
+  } catch (error) {
+    $("reset-message").textContent = authErrorMessage(error);
+  } finally {
+    button.disabled = false;
+  }
+});
+
 $("sms-continue").addEventListener("click", async () => {
   const validPhone = validateAuthField("auth-phone");
   const validPassword = validateAuthField("auth-sms-password");

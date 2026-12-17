@@ -91,6 +91,39 @@ test("auth endpoints reject NoSQL operator objects, unknown fields, and weak pas
   assert.equal(weakPasswordResponse.status, 400);
 });
 
+test("password reset endpoints validate delivery choices and new passwords", async () => {
+  const credentials = await csrfCredentials();
+  const invalidChannel = await post(
+    "/password-reset/request",
+    credentials,
+    { email: "traveler@example.com", channel: "whatsapp" },
+  );
+  assert.equal(invalidChannel.status, 400);
+
+  const extraField = await post(
+    "/password-reset/request",
+    credentials,
+    {
+      email: "traveler@example.com",
+      channel: "email",
+      destination: "attacker@example.com",
+    },
+  );
+  assert.equal(extraField.status, 400);
+
+  const weakPassword = await post(
+    "/password-reset/confirm",
+    credentials,
+    {
+      email: "traveler@example.com",
+      channel: "email",
+      otp: "123456",
+      password: "Short123!",
+    },
+  );
+  assert.equal(weakPassword.status, 400);
+});
+
 test("login requests are rate-limited by client IP", async () => {
   const credentials = await csrfCredentials();
   let limited = false;

@@ -33,6 +33,8 @@ const OTP_RESEND_DELAY_MS = 60 * 1000;
 const OTP_WINDOW_MS = 60 * 60 * 1000;
 const OTP_MAX_SENDS_PER_WINDOW = 5;
 const EMAIL_MIN_LENGTH = 6;
+const PASSWORD_RESET_REQUEST_MESSAGE =
+  "If an account has a verified contact for this option, a code will be sent if the request can be processed. Codes expire in 5 minutes.";
 const LOGIN_FAILURE_MESSAGE =
   "Invalid email or password. Repeated failed sign-ins can temporarily lock access for 15 minutes. If you've already tried several times, wait before trying again.";
 const SMS_LOGIN_FAILURE_MESSAGE =
@@ -437,6 +439,156 @@ router.post(
       });
 
     res.status(202).json({ message: "OTP sent. It expires in 5 minutes." });
+  }),
+);
+
+router.post(
+  "/password-reset/request",
+  authLimiter,
+  otpLimiter,
+  wrap(async (req, res) => {
+    if (
+      !req.body ||
+      typeof req.body !== "object" ||
+      Array.isArray(req.body) ||
+      !hasOnlyFields(req.body, ["email", "channel"])
+    )
+      return res.status(400).json({ error: "Invalid request body." });
+
+    const email = normalizeEmail(req.body.email);
+    const { channel } = req.body;
+    if (
+      email.length < EMAIL_MIN_LENGTH ||
+      email.length > 50 ||
+      !EMAIL_RE.test(email) ||
+      !["email", "sms"].includes(channel)
+    )
+      return res.status(400).json({ error: "Enter a valid email and delivery option." });
+
+    try {
+      assertOtpDeliveryConfigured(channel);
+    } catch (error) {
+      console.error("Password reset OTP delivery is not configured:", error.message);
+      return res.status(503).json({
+        error:
+          channel === "email"
+            ? "Email code delivery is not configured. Set SMTP_HOST, SMTP_USER, and SMTP_PASS in backend/.env."
+            : "SMS code delivery is not configured. Set SMS_API_KEY in backend/.env.",
+      });
+    }
+
+    const user = await users().findOne({ email });
+    const eligible =
+      user &&
+      (!user.status || user.status === "active") &&
+      (channel === "email"
+        ? user.email_verified === true
+        : user.phone_verified === true && typeof user.phone === "string");
+    if (!eligible) return res.status(202).json({ message: PASSWORD_RESET_REQUEST_MESSAGE });
+
+    const destination = channel === "email" ? user.email : user.phone;
+    let result;
+    try {
+      result = await issueOtp({
+        purpose: "password_reset",
+        channel,
+        destination,
+      });
+    } catch (error) {
+      console.error("Password reset OTP delivery failed:", error.message);
+      return res.status(202).json({ message: PASSWORD_RESET_REQUEST_MESSAGE });
+    }
+    if (result === "sent")
+      await logAudit(req, {
+        actorType: "user",
+        actorId: user._id,
+        email: user.email,
+        action: "password_reset_otp_requested",
+        details: { channel },
+      });
+    res.status(202).json({ message: PASSWORD_RESET_REQUEST_MESSAGE });
+  }),
+);
+
+router.post(
+  "/password-reset/confirm",
+  authLimiter,
+  otpLimiter,
+  wrap(async (req, res) => {
+    if (
+      !req.body ||
+      typeof req.body !== "object" ||
+      Array.isArray(req.body) ||
+      !hasOnlyFields(req.body, ["email", "channel", "otp", "password"])
+    )
+      return res.status(400).json({ error: "Invalid request body." });
+
+    const email = normalizeEmail(req.body.email);
+    const { channel, otp, password } = req.body;
+    if (
+      email.length < EMAIL_MIN_LENGTH ||
+      email.length > 50 ||
+      !EMAIL_RE.test(email) ||
+      !["email", "sms"].includes(channel) ||
+      typeof otp !== "string" ||
+      !/^\d{6}$/.test(otp)
+    )
+      return res.status(400).json({ error: "Invalid or expired reset code." });
+    if (
+      typeof password !== "string" ||
+      Array.from(password).length < PASSWORD_MIN_LENGTH ||
+      Buffer.byteLength(password, "utf8") > PASSWORD_MAX_BYTES
+    )
+      return res.status(400).json({
+        error: `Password must be at least ${PASSWORD_MIN_LENGTH} characters and no more than ${PASSWORD_MAX_BYTES} UTF-8 bytes.`,
+      });
+
+    const user = await users().findOne({ email });
+    const eligible =
+      user &&
+      (!user.status || user.status === "active") &&
+      (channel === "email"
+        ? user.email_verified === true
+        : user.phone_verified === true && typeof user.phone === "string");
+    const destination = eligible
+      ? channel === "email"
+        ? user.email
+        : user.phone
+      : "";
+    const validOtp =
+      eligible &&
+      (await consumeOtp({
+        purpose: "password_reset",
+        channel,
+        destination,
+        code: otp,
+      }));
+    if (!validOtp)
+      return res.status(400).json({ error: "Invalid or expired reset code." });
+
+    const now = new Date();
+    await users().updateOne(
+      { _id: user._id },
+      {
+        $set: {
+          password_hash: await bcrypt.hash(password, BCRYPT_ROUNDS),
+          failed_attempts: 0,
+          last_failed_at: null,
+          lock_until: null,
+          updated_at: now,
+        },
+      },
+    );
+    await sessions().deleteMany({ user_id: user._id });
+    await logAudit(req, {
+      actorType: "user",
+      actorId: user._id,
+      email: user.email,
+      action: "password_reset",
+      details: { channel },
+    });
+
+    res.json({ message: "Password reset. You can now log in with your new password." });
   }),
 );
 

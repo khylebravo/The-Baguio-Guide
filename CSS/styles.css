@@ -3157,6 +3157,50 @@ details p {
   cursor: pointer;
   text-decoration: underline;
 }
+.auth-forgot {
+  display: block;
+  margin: -5px 0 14px auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--pine);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
+}
+.auth-forgot[hidden] {
+  display: none;
+}
+.reset-channel {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--ink);
+  font-size: 0.82rem;
+}
+.reset-channel legend {
+  padding: 0 5px;
+  font-weight: 600;
+}
+.reset-channel label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+.reset-channel input {
+  accent-color: var(--pine);
+}
+.reset-send-code {
+  width: 100%;
+  margin-bottom: 12px;
+}
 .auth-privacy {
   margin: 18px 0 0;
   text-align: center;
@@ -3172,6 +3216,7 @@ details p {
 .auth-providers[hidden],
 .auth-divider[hidden],
 .auth-form[hidden],
+.auth-reset-form[hidden],
 .auth-switch[hidden] {
   display: none;
 }

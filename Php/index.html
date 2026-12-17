@@ -1211,6 +1211,9 @@
               />
               <small class="auth-field-error" id="auth-password-error"></small>
             </div>
+            <button class="auth-forgot" id="forgot-password" type="button">
+              Forgot password?
+            </button>
             <label class="auth-terms" id="auth-terms-wrap" hidden
               ><input id="auth-terms" type="checkbox" />
               <span>I agree to the Terms and Privacy Policy.</span></label
@@ -1237,6 +1240,79 @@
             ></p>
             <button class="btn auth-submit" id="auth-submit" type="submit">
               Log in
+            </button>
+          </form>
+          <form class="auth-form auth-reset-form" id="password-reset-form" hidden novalidate>
+            <div class="auth-field">
+              <label for="reset-email">Account email address</label>
+              <input
+                id="reset-email"
+                type="email"
+                autocomplete="email"
+                placeholder="you@example.com"
+                maxlength="50"
+                required
+              />
+              <small class="auth-field-error" id="reset-email-error"></small>
+            </div>
+            <fieldset class="reset-channel">
+              <legend>Where should we send your code?</legend>
+              <label>
+                <input type="radio" name="reset-channel" value="email" checked />
+                Email
+              </label>
+              <label>
+                <input type="radio" name="reset-channel" value="sms" />
+                Text message
+              </label>
+            </fieldset>
+            <button class="btn alt reset-send-code" id="reset-send-code" type="button">
+              Send verification code
+            </button>
+            <div id="reset-verification-fields" hidden>
+              <div class="auth-field">
+                <label for="reset-otp">Verification code</label>
+                <input
+                  id="reset-otp"
+                  type="text"
+                  inputmode="numeric"
+                  autocomplete="one-time-code"
+                  placeholder="Enter the 6-digit code"
+                  maxlength="6"
+                  aria-describedby="reset-otp-error"
+                />
+                <small class="auth-field-error" id="reset-otp-error"></small>
+              </div>
+              <div class="auth-field">
+                <label for="reset-password">New password</label>
+                <input
+                  id="reset-password"
+                  type="password"
+                  autocomplete="new-password"
+                  minlength="12"
+                  maxlength="72"
+                  placeholder="At least 12 characters"
+                />
+                <small class="auth-field-error" id="reset-password-error"></small>
+              </div>
+              <div class="auth-field">
+                <label for="reset-password-confirm">Confirm new password</label>
+                <input
+                  id="reset-password-confirm"
+                  type="password"
+                  autocomplete="new-password"
+                  maxlength="72"
+                  placeholder="Re-enter your new password"
+                />
+                <small class="auth-field-error" id="reset-password-confirm-error"></small>
+              </div>
+              <button class="btn auth-submit" id="reset-submit" type="submit">
+                Reset password
+              </button>
+            </div>
+            <p class="auth-message" id="reset-message" role="status" aria-live="polite"></p>
+            <button class="auth-back" id="reset-back" type="button">
+              ← Back to log in
             </button>
           </form>
           <div class="auth-sms" id="auth-sms" hidden>
