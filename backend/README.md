@@ -2,14 +2,19 @@
 
 ## Setup
 
-1. Copy `.env.example` to `.env` and fill in `MONGODB_URI`, `JWT_SECRET`,
-   `SMS_API_KEY`, and the SMTP settings. Keep all credentials in `.env`, never
-   in browser JavaScript or committed source files.
+1. If `backend/.env` does not exist, copy `.env.example` to `.env`; otherwise
+   add the needed values to your existing file. Fill in `MONGODB_URI`,
+   `JWT_SECRET`, `SMS_API_KEY`, SMTP settings, and credentials for the social
+   providers you want to enable. Keep all credentials in `.env`, never in
+   browser JavaScript or committed source files.
+   `JWT_SECRET` must be at least 32 bytes. Generate one with
+   `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"`.
 2. In Atlas, make sure Network Access allows your IP.
 3. Install and run:
 
 ```
 npm install
+npm test
 npm run dev
 ```
 
@@ -18,23 +23,32 @@ Test it: open http://127.0.0.1:3000/api/health
 
 ## Routes
 
-| Method | Path                | What it does                                   |
-| ------ | ------------------- | ---------------------------------------------- |
-| POST   | /api/auth/register    | name, email, phone (optional), password, OTP |
-| POST   | /api/auth/login       | email, password. Sets a login cookie         |
-| POST   | /api/auth/otp/request | Request email signup or SMS login OTP        |
-| POST   | /api/auth/login/sms   | phone, OTP. Sets a login cookie              |
-| POST   | /api/auth/logout      | Clears the login cookie                       |
-| GET    | /api/auth/me          | Returns the logged-in user (needs login)      |
+| Method | Path                     | What it does                                      |
+| ------ | ------------------------ | ------------------------------------------------- |
+| POST   | /api/auth/register       | name, email, phone (optional), password, OTP      |
+| POST   | /api/auth/login          | email, password. May start SMS MFA                |
+| POST   | /api/auth/login/mfa/verify | challenge, OTP. Completes SMS MFA login        |
+| POST   | /api/auth/otp/request    | Request email signup or SMS login OTP             |
+| POST   | /api/auth/login/sms      | phone, password, OTP. Verifies phone and signs in |
+| POST   | /api/auth/logout         | Revokes the session and clears the cookie        |
+| GET    | /api/auth/me             | Returns the logged-in user (needs login)          |
+| GET    | /api/auth/csrf           | Issues the CSRF cookie and request token          |
+| GET    | /api/auth/oauth/google/start | Starts Google sign-in                           |
+| GET    | /api/auth/oauth/facebook/start | Starts Facebook sign-in                       |
 
 Registration names must be 10-50 letters, spaces, or periods; email addresses
-must be valid and 20-50 characters; and passwords must be 8-50 characters and
-cannot contain `<` or `>`. Login uses the same email and password rules.
-Auth routes require string values for these fields before querying or writing
-to MongoDB, so request objects cannot be used as query operators. Phone numbers are optional at registration and must be 10 or 11 digits when
-supplied.
-Signup requires an email OTP before the account is created. SMS OTP is for
-existing accounts; add a phone number during signup to enable SMS login.
+must be valid and 6-50 characters. New passwords must contain at least 12
+characters and fit within bcrypt's 72-byte input limit; existing shorter
+passwords remain usable for sign-in. Phone numbers are optional at registration
+and must be 10 or 11 digits when supplied. Auth routes validate value types and
+formats before constructing fixed MongoDB query objects, preventing request
+objects from being interpreted as NoSQL operators.
+
+Signup requires an email OTP before the account is created. SMS sign-in requires
+the account password and SMS OTP; successful verification marks the phone as
+verified and enables MFA for that account. Password sign-in for an account
+with a verified phone requires a second SMS code. Configure the SMS provider
+before enabling phone verification.
 Verification codes are stored as keyed hashes in the `otp_verifications`
 collection, expire after five minutes, and allow at most five guesses. This
 separate collection avoids conflicting with the legacy `verifications`
@@ -46,22 +60,63 @@ login OTPs use the provider endpoint configured by `SMS_API_URL` (defaulting
 to `/api/v1/send/sms`) and `SMS_API_KEY`; the recipient must be a supported
 Philippine phone number. The provider may use its own email/push fallback when
 SMS delivery fails, but direct signup email OTPs are sent via SMTP. Configure
-these values locally before requesting an OTP. `OTP_SECRET` is optional; when
-absent, OTP hashes use `JWT_SECRET`. The existing ignored `.env` file is not
-changed by this implementation.
+these values locally before requesting an OTP. `OTP_SECRET` is
+optional; when absent, OTP hashes use `JWT_SECRET`. The existing ignored `.env`
+file is not changed by this implementation.
 
-Behavior: passwords are hashed with bcrypt, 5 wrong passwords lock the account
-for 15 minutes, and every register and login attempt is written to `audit_logs`.
+Passwords are hashed with bcrypt (12 rounds). Login endpoints are rate-limited
+to 10 attempts per IP every 15 minutes, and five wrong passwords lock an
+account for 15 minutes. Failed login responses do not reveal whether an
+account exists, is locked, or is active. JWTs are restricted to HS256 with
+issuer/audience validation and a seven-day expiry; each JWT is backed by an
+expiring MongoDB session record, so logout revokes it immediately. Mutating
+auth requests require the signed CSRF token returned by `/api/auth/csrf`.
+On deployment, users with existing stateless login cookies must sign in again.
+Register/login attempts are written to `audit_logs`.
+
+## Google and Facebook sign-in
+
+The social buttons use server-side OAuth authorization-code flows. Google uses
+PKCE and verifies the returned ID token. Facebook's token is checked against
+the configured app before its profile is used. OAuth state is single-use,
+expires after ten minutes, and is tied to an HTTP-only cookie.
+
+Create OAuth web-app credentials with these exact callback URLs (adjust the
+hostname/port if your backend uses a different origin), then put the client
+IDs and secrets in `backend/.env`:
+
+- Google: `http://127.0.0.1:3000/api/auth/oauth/google/callback`
+- Facebook: `http://127.0.0.1:3000/api/auth/oauth/facebook/callback`
+
+Set `BACKEND_ORIGIN` to the backend's public origin and `FRONTEND_ORIGIN` to
+the website's origin. `FRONTEND_AUTH_REDIRECT` can override the default return
+page (`/Php/index.html`). For production, use HTTPS and register the production
+callback URLs with each provider. `FACEBOOK_GRAPH_VERSION` defaults to `v27.0`.
+Social login stays disabled for a provider until its ID and secret are set.
+
+Google can link to an existing account only when Google confirms the email and
+the local account has a verified email. Facebook identities are not silently
+linked to existing local accounts; use the existing sign-in method for those
+accounts. Accounts with verified phone numbers must also complete the existing
+SMS MFA challenge after provider verification. Email addresses must be valid
+and 6-50 characters.
 
 ## Calling it from your HTML/JS frontend
 
 ```js
 const API = "http://127.0.0.1:3000/api/auth";
 
+const csrfResponse = await fetch(`${API}/csrf`, {
+  credentials: "include",
+});
+const { csrfToken } = await csrfResponse.json();
 const res = await fetch(`${API}/login`, {
   method: "POST",
   credentials: "include", // required so the cookie is saved and sent
-  headers: { "Content-Type": "application/json" },
+  headers: {
+    "Content-Type": "application/json",
+    "X-CSRF-Token": csrfToken,
+  },
   body: JSON.stringify({ email, password }),
 });
 const data = await res.json();
@@ -78,9 +133,12 @@ The frontend defaults to `http://127.0.0.1:3000/api/auth`; define
 
 - `server.js` starts the app
 - `db.js` connects to Atlas
-- `auth.js` register, login, logout, me, and the `requireAuth` middleware
+- `auth.js` register, login, MFA, sessions, logout, me, and `requireAuth`
+- `oauth.js` Google and Facebook OAuth callbacks and account linking
 - `audit.js` writes to `audit_logs`
 
-## Not built yet
+## Not included in this change
 
-Admin login and the notifications and reports routes.
+The admin login/dashboard remains a browser-only demo and is not protected by
+these customer authentication routes. The notifications and reports routes
+are not implemented.

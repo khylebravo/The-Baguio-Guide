@@ -2452,6 +2452,7 @@ const authDialog = authOverlay.querySelector(".auth-dialog");
 const authForm = $("auth-form");
 const authMessage = $("auth-message");
 const authSms = $("auth-sms");
+let mfaChallenge = null;
 const authAccount = $("auth-account");
 const authSwitch = $("auth-switch");
 const authSwitchButton = authSwitch.querySelector("button");
@@ -2463,10 +2464,21 @@ let authMode = "login";
 let authReturnFocus = null;
 
 async function authApiRequest(path, payload) {
+  const csrfResponse = await fetch(`${AUTH_API_BASE}/csrf`, {
+    credentials: "include",
+  });
+  const csrfData = await csrfResponse.json();
+  if (!csrfResponse.ok || typeof csrfData.csrfToken !== "string")
+    throw new Error(csrfData.error || "Could not initialize a secure request.");
+  const csrfToken = csrfData.csrfToken;
+
   const response = await fetch(`${AUTH_API_BASE}${path}`, {
     method: "POST",
     credentials: "include",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      "X-CSRF-Token": csrfToken,
+    },
     body: JSON.stringify(payload),
   });
   const data = await response.json();
@@ -2536,8 +2548,8 @@ function validateAuthField(inputId) {
       message = "Name may only contain letters, spaces, and periods.";
   } else if (inputId === "auth-email") {
     if (!value) message = "Please enter your email address.";
-    else if (value.length < 20)
-      message = "Email must be at least 20 characters.";
+    else if (value.length < 6)
+      message = "Enter a valid email address.";
     else if (value.length > 50)
       message = "Email must be 50 characters or fewer.";
     else if (
@@ -2547,21 +2559,25 @@ function validateAuthField(inputId) {
     )
       message = "Enter a valid email address.";
   } else if (
-    inputId === "auth-email-otp" ||
-    inputId === "auth-sms-otp"
+    ["auth-email-otp", "auth-sms-otp", "auth-mfa-otp"].includes(inputId)
   ) {
     if (!value) message = "Please enter the OTP.";
     else if (value.length > 6) message = "OTP must be 6 characters or fewer.";
     else if (!/^\d{6}$/.test(value))
       message = "OTP must contain exactly 6 digits.";
-  } else if (inputId === "auth-password") {
+  } else if (
+    inputId === "auth-password" ||
+    inputId === "auth-sms-password"
+  ) {
     if (!input.value) message = "Please enter your password.";
-    else if (input.value.length < 8)
-      message = "Password must be at least 8 characters.";
-    else if (input.value.length > 50)
-      message = "Password must be 50 characters or fewer.";
-    else if (/[<>]/.test(input.value))
-      message = "Password cannot contain < or >.";
+    else if (
+      inputId === "auth-password" &&
+      authMode === "signup" &&
+      Array.from(input.value).length < 12
+    )
+      message = "Password must be at least 12 characters.";
+    else if (new TextEncoder().encode(input.value).length > 72)
+      message = "Password must be no more than 72 UTF-8 bytes.";
   } else if (
     inputId === "auth-phone" ||
     inputId === "auth-signup-phone"
@@ -2584,6 +2600,8 @@ function clearAuthFieldErrors() {
     "auth-phone",
     "auth-signup-phone",
     "auth-sms-otp",
+    "auth-sms-password",
+    "auth-mfa-otp",
   ].forEach((inputId) => setAuthFieldError(inputId, ""));
 }
 
@@ -2595,12 +2613,20 @@ function clearAuthFieldErrors() {
   "auth-phone",
   "auth-signup-phone",
   "auth-sms-otp",
+  "auth-sms-password",
+  "auth-mfa-otp",
 ].forEach((inputId) => {
   const input = $(inputId);
   input.addEventListener("blur", () => validateAuthField(inputId));
   input.addEventListener("input", () => {
     if (
-      ["auth-phone", "auth-signup-phone", "auth-email-otp", "auth-sms-otp"].includes(inputId)
+      [
+        "auth-phone",
+        "auth-signup-phone",
+        "auth-email-otp",
+        "auth-sms-otp",
+        "auth-mfa-otp",
+      ].includes(inputId)
     ) {
       input.value = input.value.replace(/\D/g, "");
     }
@@ -2610,6 +2636,7 @@ function clearAuthFieldErrors() {
 
 function setAuthMode(mode) {
   authMode = mode;
+  mfaChallenge = null;
   const isSignup = mode === "signup";
   if (isSignup && !authDialog.classList.contains("is-signup")) {
     authDialog.style.setProperty(
@@ -2624,6 +2651,11 @@ function setAuthMode(mode) {
   $("auth-signup-phone-wrap").hidden = !isSignup;
   $("auth-email-otp-wrap").hidden = !isSignup;
   $("auth-terms-wrap").hidden = !isSignup;
+  $("auth-credentials").hidden = false;
+  $("auth-mfa-wrap").hidden = true;
+  $("auth-submit").textContent = isSignup ? "Create account" : "Log in";
+  $("auth-submit").disabled = false;
+  $("auth-mfa-otp").value = "";
   $("auth-password").autocomplete = isSignup
     ? "new-password"
     : "current-password";
@@ -2633,7 +2665,6 @@ function setAuthMode(mode) {
   $("auth-subtitle").textContent = isSignup
     ? "Join us and start planning your Baguio trip."
     : "Log in to continue planning your visit.";
-  $("auth-submit").textContent = isSignup ? "Create account" : "Log in";
   authSwitch.firstChild.textContent = isSignup
     ? "Already have an account? "
     : "New to The Baguio Guide? ";
@@ -2652,7 +2683,7 @@ function showSmsOptions(show) {
   authSwitch.hidden = show;
   if (show) {
     $("sms-message").textContent =
-      "Request a code to sign in to an existing account.";
+      "Use your password and SMS code to verify your phone and sign in. Future password sign-ins will also require an SMS code.";
     $("auth-phone").focus();
   }
 }
@@ -2737,9 +2768,15 @@ $("sms-send-otp").addEventListener("click", async () => {
 });
 $("sms-continue").addEventListener("click", async () => {
   const validPhone = validateAuthField("auth-phone");
+  const validPassword = validateAuthField("auth-sms-password");
   const validOtp = validateAuthField("auth-sms-otp");
-  if (!validPhone || !validOtp) {
-    $(validPhone ? "auth-sms-otp" : "auth-phone").focus();
+  if (!validPhone || !validPassword || !validOtp) {
+    const invalidField = !validPhone
+      ? "auth-phone"
+      : !validPassword
+        ? "auth-sms-password"
+        : "auth-sms-otp";
+    $(invalidField).focus();
     return;
   }
   const button = $("sms-continue");
@@ -2747,6 +2784,7 @@ $("sms-continue").addEventListener("click", async () => {
   try {
     const data = await authApiRequest("/login/sms", {
       phone: $("auth-phone").value.trim(),
+      password: $("auth-sms-password").value,
       otp: $("auth-sms-otp").value.trim(),
     });
     setAuthAccount(data.user);
@@ -2773,18 +2811,16 @@ document.addEventListener("keydown", (event) => {
 
 document.querySelectorAll(".provider-button").forEach((button) => {
   button.addEventListener("click", () => {
-    if (button.dataset.provider === "sms") {
+    const provider = button.dataset.provider;
+    if (provider === "sms") {
       showSmsOptions(true);
       if (authMode === "signup")
         $("sms-message").textContent =
           "SMS OTP is only available to log in to existing accounts. Use the Log in tab first.";
       return;
     }
-    const provider =
-      button.dataset.provider === "google" ? "Google / Gmail" : "Facebook";
-    setAuthMessage(
-      `${provider} sign-in needs to be connected to an authentication provider.`,
-    );
+    if (provider === "google" || provider === "facebook")
+      window.location.assign(`${AUTH_API_BASE}/oauth/${provider}/start`);
   });
 });
 
@@ -2792,15 +2828,17 @@ authForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   setAuthMessage("");
   const isSignup = authMode === "signup";
-  const fields = isSignup
-    ? [
-        "auth-name",
-        "auth-signup-phone",
-        "auth-email",
-        "auth-email-otp",
-        "auth-password",
-      ]
-    : ["auth-email", "auth-password"];
+  const fields = mfaChallenge
+    ? ["auth-mfa-otp"]
+    : isSignup
+      ? [
+          "auth-name",
+          "auth-signup-phone",
+          "auth-email",
+          "auth-email-otp",
+          "auth-password",
+        ]
+      : ["auth-email", "auth-password"];
   const invalidFields = fields.filter(
     (inputId) => !validateAuthField(inputId),
   );
@@ -2817,6 +2855,17 @@ authForm.addEventListener("submit", async (event) => {
   const submitButton = $("auth-submit");
   submitButton.disabled = true;
   try {
+    if (mfaChallenge) {
+      const data = await authApiRequest("/login/mfa/verify", {
+        challenge: mfaChallenge,
+        otp: $("auth-mfa-otp").value.trim(),
+      });
+      mfaChallenge = null;
+      setAuthAccount(data.user);
+      closeAuth();
+      return;
+    }
+
     if (isSignup) {
       const data = await authApiRequest("/register", {
         name: $("auth-name").value.trim(),
@@ -2835,6 +2884,17 @@ authForm.addEventListener("submit", async (event) => {
       email: $("auth-email").value.trim(),
       password: $("auth-password").value,
     });
+    if (data.mfaRequired) {
+      if (typeof data.challenge !== "string")
+        throw new Error("Could not start multi-factor sign-in.");
+      mfaChallenge = data.challenge;
+      $("auth-credentials").hidden = true;
+      $("auth-mfa-wrap").hidden = false;
+      $("auth-submit").textContent = "Verify code";
+      $("auth-mfa-otp").focus();
+      setAuthMessage(data.message);
+      return;
+    }
     setAuthAccount(data.user);
     closeAuth();
   } catch (error) {
@@ -2843,3 +2903,55 @@ authForm.addEventListener("submit", async (event) => {
     submitButton.disabled = false;
   }
 });
+
+const oauthRedirectParams = new URLSearchParams(window.location.search);
+const oauthStatus = oauthRedirectParams.get("oauth");
+if (oauthStatus) {
+  const cleanUrl = new URL(window.location.href);
+  cleanUrl.searchParams.delete("oauth");
+  cleanUrl.searchParams.delete("reason");
+  window.history.replaceState(null, "", cleanUrl);
+
+  if (oauthStatus === "error") {
+    const oauthErrorMessages = {
+      account_exists:
+        "An account with this email already exists. Sign in with your existing method.",
+      account_unavailable: "This account cannot sign in right now.",
+      cancelled: "Social sign-in was cancelled.",
+      email_unavailable:
+        "The provider did not return a usable email address. Allow email access and try again.",
+      mfa_unavailable:
+        "Could not send the required SMS verification code. Please try again later.",
+      provider_failure: "Could not verify with the provider. Please try again.",
+      provider_not_configured:
+        "Social sign-in is not configured on the server yet.",
+      state_invalid: "Social sign-in expired or could not be verified. Please try again.",
+    };
+    openAuth("login");
+    setAuthMessage(
+      oauthErrorMessages[oauthRedirectParams.get("reason")] ||
+        "Social sign-in failed. Please try again.",
+    );
+  } else if (oauthStatus === "mfa_required") {
+    openAuth("login");
+    $("auth-credentials").hidden = true;
+    $("auth-mfa-wrap").hidden = false;
+    $("auth-submit").textContent = "Verify code";
+    setAuthMessage("A verification code was sent to your verified mobile number.");
+    fetch(`${AUTH_API_BASE}/oauth/mfa/challenge`, {
+      credentials: "include",
+    })
+      .then(async (response) => {
+        const data = await response.json();
+        if (!response.ok || typeof data.challenge !== "string")
+          throw new Error(data.error || "Could not resume secure sign-in.");
+        mfaChallenge = data.challenge;
+        $("auth-mfa-otp").focus();
+      })
+      .catch((error) => {
+        mfaChallenge = null;
+        setAuthMessage(error.message || "Could not resume secure sign-in.");
+        $("auth-submit").disabled = true;
+      });
+  }
+}
