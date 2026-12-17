@@ -1608,24 +1608,52 @@ details p {
 }
 .site-footer {
   border-top: 4px solid var(--gold);
-  padding: 42px 0 0;
-  background: var(--highland);
+  padding: 178px 0 0;
+  background-color: #111a14;
+  background-image:
+    linear-gradient(
+      180deg,
+      rgba(13, 25, 18, 0.54) 0%,
+      rgba(13, 25, 18, 0.68) 24%,
+      rgba(13, 25, 18, 0.94) 58%,
+      #111a14 82%
+    ),
+    url("../Images/footer.jpg");
+  background-position: center, center 56%;
+  background-size: cover;
+  background-repeat: no-repeat;
   color: #f7f2df;
   font-size: 0.92rem;
 }
 .footer-main {
   display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-  gap: clamp(24px, 5vw, 64px);
-  padding-bottom: 34px;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.35fr);
+  gap: clamp(20px, 3.2vw, 44px);
+  padding-bottom: 38px;
+}
+.footer-link-group h2,
+.footer-note h2 {
+  margin: 0 0 16px;
+  padding-bottom: 9px;
+  border-bottom: 1px solid rgba(247, 242, 223, 0.38);
+  color: #f7f2df;
+  font-size: 0.94rem;
+  font-weight: 700;
+}
+.footer-link-list {
+  display: grid;
+  gap: 5px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 .footer-brand {
   display: inline-flex;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
   color: #f7f2df;
   font:
-    700 1.35rem Fraunces,
+    700 1.2rem Fraunces,
     Georgia,
     serif;
   text-decoration: none;
@@ -1635,22 +1663,19 @@ details p {
 }
 .footer-brand-logo {
   display: block;
-  width: 58px;
-  height: 40px;
+  width: 48px;
+  height: 34px;
   object-fit: contain;
 }
-.footer-brand-block p,
 .footer-note p {
   max-width: 42ch;
-  margin: 14px 0 0;
+  margin: 10px 0 0;
   color: #dbe4dc;
 }
 .footer-note h2 {
-  margin: 2px 0 14px;
-  color: #f7f2df;
-  font-size: 1.05rem;
+  margin: 22px 0 10px;
 }
-.site-footer a:not(.footer-brand) {
+.site-footer a {
   color: #e7d8b3;
   text-decoration: none;
 }
@@ -2112,6 +2137,10 @@ details p {
   }
   .footer-main {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 30px 36px;
+  }
+  .site-footer {
+    padding-top: 150px;
   }
 }
 @media (max-width: 520px) {
@@ -2121,6 +2150,10 @@ details p {
   .footer-main {
     grid-template-columns: 1fr;
     gap: 28px;
+  }
+  .site-footer {
+    padding-top: 130px;
+    background-position: center, 58% 50%;
   }
   .footer-bottom {
     align-items: flex-start;
