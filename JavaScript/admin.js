@@ -228,6 +228,7 @@
   let tab = "dash";
   let fill = null;
   let query = "";
+  let globalSearchQuery = "";
   let filter = "All";
   let statusFilter = "All";
   let placeStatusFilter = "All statuses";
@@ -237,6 +238,19 @@
   let placePage = 0;
   let currentForm = null;
   let toastTimer = 0;
+  let dashboardCalendarMonth = new Date();
+  let selectedDashboardDate = "";
+  let latestVisitsExpanded = true;
+  let mapSearchQuery = "";
+  let mapCategoryFilter = "All";
+  let mapZoomLevel = 1;
+  let mapTerrainMode = false;
+  let mapSatelliteMode = false;
+  let mapLabelsVisible = true;
+  let mapGlobeView = false;
+  let mapLayersPanelOpen = false;
+  const mapDetailLayers = new Set();
+  let selectedMapItemKey = "";
 
   function createLocalDatabase() {
     const storageKey = "the-baguio-guide-admin";
@@ -382,13 +396,24 @@
       button.addEventListener("click", () => {
         tab = key;
         query = "";
+        globalSearchQuery = "";
         filter = "All";
         statusFilter = "All";
+        $("global-search").value = "";
         renderNav();
         renderView();
       });
       nav.appendChild(button);
     });
+
+    const publicSiteLink = document.createElement("a");
+    publicSiteLink.className = "public-site-link";
+    publicSiteLink.href = "index.html";
+    const backIcon = document.createElement("span");
+    backIcon.setAttribute("aria-hidden", "true");
+    backIcon.textContent = "←";
+    publicSiteLink.append(backIcon, document.createTextNode("Back to public site"));
+    nav.appendChild(publicSiteLink);
   }
 
   function renderView() {
@@ -402,9 +427,105 @@
         '<h1>Dashboard</h1><div id="dashboard-content"></div>';
       fill = renderDashboard;
       renderDashboard();
+    } else if (tab === "search") {
+      renderGlobalSearchView(view);
+      fill = () => renderGlobalSearchView(view);
     } else {
       renderSettingsView(view);
     }
+  }
+
+  function renderGlobalSearchView(view) {
+    const term = globalSearchQuery.trim().toLowerCase();
+    const sources = [
+      {
+        key: "places",
+        label: "Places & terminals",
+        records: data.places,
+        title: (item) => item.name,
+        detail: (item) => [item.type, item.cat || item.category, item.status || "Published"],
+      },
+      {
+        key: "visited",
+        label: "Visited places",
+        records: data.visited,
+        title: (item) => item.name,
+        detail: (item) => [item.date, item.category, item.status || "Published"],
+      },
+      {
+        key: "news",
+        label: "News updates",
+        records: data.news,
+        title: (item) => item.title,
+        detail: (item) => [item.category, item.date, item.status || "Published"],
+      },
+      {
+        key: "parking",
+        label: "Parking",
+        records: data.parking,
+        title: (item) => item.name,
+        detail: (item) => [item.type, item.location, item.status || "Published"],
+      },
+      {
+        key: "settings",
+        label: "Site settings",
+        records: [settings],
+        title: () => settings.siteName || "Site profile",
+        detail: () => [settings.email],
+      },
+    ];
+    const groups = sources.map((source) => ({
+      ...source,
+      matches: source.records.filter(
+        (item) => term && JSON.stringify(item).toLowerCase().includes(term),
+      ),
+    }));
+    const total = groups.reduce((count, group) => count + group.matches.length, 0);
+
+    view.innerHTML =
+      `<div class="places-page-head"><div><span class="places-eyebrow">Admin search</span><h1>Results for “${esc(globalSearchQuery)}”</h1></div><span class="places-total">${total} ${total === 1 ? "match" : "matches"}</span></div>` +
+      (total
+        ? `<div class="global-search-results">${groups
+            .filter((group) => group.matches.length)
+            .map(
+              (group) => `
+                <section class="global-search-group">
+                  <div class="global-search-group-head"><h2>${esc(group.label)}</h2><span>${group.matches.length}</span></div>
+                  <div class="global-search-result-list">
+                    ${group.matches
+                      .map((item) => {
+                        const title = group.title(item) || "Untitled";
+                        const detail = group.detail(item).filter(Boolean).join(" · ");
+                        return `<button type="button" class="global-search-result" data-search-collection="${group.key}" data-search-id="${esc(item.id || "")}">
+                          <b>${esc(title)}</b>
+                          <span>${esc(detail)}</span>
+                        </button>`;
+                      })
+                      .join("")}
+                  </div>
+                </section>`,
+            )
+            .join("")}</div>`
+        : '<div class="global-search-empty">No matches found across places, visits, news, parking, or site settings.</div>');
+
+    view.onclick = (event) => {
+      const result = event.target.closest("[data-search-collection]");
+      if (!result) return;
+
+      const collection = result.dataset.searchCollection;
+      if (collection === "settings") {
+        tab = "settings";
+        renderNav();
+        renderView();
+        return;
+      }
+      if (!["places", "visited", "news", "parking"].includes(collection)) return;
+
+      const item = data[collection].find(
+        (record) => record.id === result.dataset.searchId,
+      );
+      if (item) openForm(collection, item);
+    };
   }
 
   function renderListView(view, key) {
@@ -890,11 +1011,18 @@
     globalSearch.addEventListener("keydown", (event) => {
       if (event.key !== "Enter") return;
       event.preventDefault();
-      query = globalSearch.value.trim().toLowerCase();
-      tab = "places";
-      filter = "All";
-      statusFilter = "All";
+      globalSearchQuery = globalSearch.value.trim();
+      if (!globalSearchQuery) {
+        toast("Enter a search term.");
+        return;
+      }
+      tab = "search";
       renderNav();
+      renderView();
+    });
+    globalSearch.addEventListener("input", () => {
+      if (tab !== "search") return;
+      globalSearchQuery = globalSearch.value.trim();
       renderView();
     });
   }
@@ -1021,6 +1149,18 @@
       ? Math.round((publishedPlaces.length / totalPlaces) * 100)
       : 0;
     const placeCategories = ["Nature", "Culture", "Views", "Food & Markets", "Transport"];
+    const placeNames = new Set(
+      publishedPlaces.map((place) => String(place.name || "").trim().toLowerCase()),
+    );
+    const standaloneVisitNames = new Set();
+    const standaloneVisits = [...publishedVisited]
+      .sort((a, b) => String(b.date).localeCompare(String(a.date)))
+      .filter((visit) => {
+        const name = String(visit.name || "").trim().toLowerCase();
+        if (!name || placeNames.has(name) || standaloneVisitNames.has(name)) return false;
+        standaloneVisitNames.add(name);
+        return true;
+      });
     const recentVisited = [...data.visited]
       .sort((a, b) => String(b.date).localeCompare(String(a.date)))
       .slice(0, 5);
@@ -1036,28 +1176,130 @@
     const monthlyVisits = data.visited.filter(
       (item) => item.date && String(item.date).slice(0, 7) === currentMonth,
     ).length;
-    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+    const monthStart = new Date(
+      dashboardCalendarMonth.getFullYear(),
+      dashboardCalendarMonth.getMonth(),
+      1,
+    );
     const monthName = monthStart.toLocaleDateString("en-US", { month: "long", year: "numeric" });
     const firstWeekday = (monthStart.getDay() + 6) % 7;
-    const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+    const daysInMonth = new Date(
+      monthStart.getFullYear(),
+      monthStart.getMonth() + 1,
+      0,
+    ).getDate();
     const visitDates = new Set(
       data.visited
         .map((item) => item.date)
-        .filter((date) => date && String(date).slice(0, 7) === `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`),
+        .filter((date) => date && String(date).slice(0, 7) === `${monthStart.getFullYear()}-${String(monthStart.getMonth() + 1).padStart(2, "0")}`),
     );
     const calendarCells = [];
     for (let index = 0; index < firstWeekday; index += 1) calendarCells.push("");
     for (let day = 1; day <= daysInMonth; day += 1) {
-      const dateKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-      calendarCells.push(`<span class="calendar-day${visitDates.has(dateKey) ? " has-visit" : ""}${day === now.getDate() ? " is-today" : ""}">${day}</span>`);
+      const dateKey = `${monthStart.getFullYear()}-${String(monthStart.getMonth() + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+      const hasVisits = visitDates.has(dateKey);
+      const isToday =
+        monthStart.getFullYear() === now.getFullYear() &&
+        monthStart.getMonth() === now.getMonth() &&
+        day === now.getDate();
+      const isSelected = selectedDashboardDate === dateKey;
+      const dateLabel = new Date(
+        monthStart.getFullYear(),
+        monthStart.getMonth(),
+        day,
+      ).toLocaleDateString("en-US", { dateStyle: "full" });
+      calendarCells.push(`<button type="button" class="calendar-day${hasVisits ? " has-visit" : ""}${isToday ? " is-today" : ""}${isSelected ? " is-selected" : ""}" data-calendar-date="${dateKey}" aria-label="${dateLabel}${hasVisits ? ", has visits" : ", no visits"}" aria-pressed="${isSelected}">${day}</button>`);
     }
     while (calendarCells.length % 7 !== 0) calendarCells.push("");
 
-    const placeGroups = placeCategories.map((category) => ({
-      category,
-      items: publishedPlaces.filter((place) => (place.cat || place.category) === category),
-    }));
+    const placeGroups = placeCategories.map((category) => {
+      const matchesCategory = (value) =>
+        String(value || "").trim().toLowerCase() === category.toLowerCase();
+      return {
+        category,
+        items: [
+          ...publishedPlaces
+            .filter((place) => matchesCategory(place.cat || place.category))
+            .map((item) => ({ item, collection: "places" })),
+          ...standaloneVisits
+            .filter((visit) => matchesCategory(visit.category))
+            .map((item) => ({ item, collection: "visited" })),
+        ],
+      };
+    });
     const mapPlaces = publishedPlaces.length ? publishedPlaces : data.places;
+    const mapPlaceNames = new Set(
+      mapPlaces.map((place) => String(place.name || "").trim().toLowerCase()),
+    );
+    const mapItems = [
+      ...mapPlaces.map((item) => ({ item, collection: "places" })),
+      ...standaloneVisits
+        .filter((visit) => !mapPlaceNames.has(String(visit.name || "").trim().toLowerCase()))
+        .map((item) => ({ item, collection: "visited" })),
+    ];
+    const mapCategoryColors = {
+      Nature: "#6fc196",
+      Culture: "#b39cf2",
+      Views: "#e7d650",
+      "Food & Markets": "#f39b52",
+      Transport: "#74b7f4",
+    };
+    const getMapItemCategory = ({ item, collection }) =>
+      collection === "visited" ? item.category : item.cat || item.category;
+    const mapItemKey = ({ item, collection }) => `${collection}:${item.id}`;
+    const mapQuery = mapSearchQuery.trim().toLowerCase();
+    const visibleMapItems = mapItems.filter((entry) => {
+      const category = String(getMapItemCategory(entry) || "");
+      const matchesCategory =
+        mapCategoryFilter === "All" ||
+        category.trim().toLowerCase() === mapCategoryFilter.toLowerCase();
+      const matchesSearch =
+        !mapQuery ||
+        `${entry.item.name || ""} ${category}`.toLowerCase().includes(mapQuery);
+      return matchesCategory && matchesSearch;
+    });
+    const mapCategoryCounts = Object.fromEntries(
+      placeCategories.map((category) => [
+        category,
+        mapItems.filter(
+          (entry) =>
+            String(getMapItemCategory(entry) || "").trim().toLowerCase() ===
+            category.toLowerCase(),
+        ).length,
+      ]),
+    );
+    if (!visibleMapItems.some((entry) => mapItemKey(entry) === selectedMapItemKey)) {
+      selectedMapItemKey = visibleMapItems.length ? mapItemKey(visibleMapItems[0]) : "";
+    }
+    const selectedMapItem = visibleMapItems.find(
+      (entry) => mapItemKey(entry) === selectedMapItemKey,
+    );
+    const mapPosition = (entry, index) => {
+      const x = Number(entry.item.x);
+      const y = Number(entry.item.y);
+      if (
+        entry.collection === "places" &&
+        entry.item.x !== "" &&
+        entry.item.y !== "" &&
+        Number.isFinite(x) &&
+        Number.isFinite(y)
+      ) {
+        return {
+          left: Math.max(7, Math.min(93, x / 700 * 100)),
+          top: Math.max(24, Math.min(76, y / 350 * 100)),
+        };
+      }
+
+      const name = String(entry.item.name || index);
+      const hash = Array.from(name).reduce(
+        (value, character) => (value * 31 + character.charCodeAt(0)) >>> 0,
+        0,
+      );
+      return {
+        left: 18 + hash % 68,
+        top: 37 + (hash >>> 8) % 38,
+      };
+    };
     const draftQueue = [
       ...placeDrafts.map((item) => ({ name: item.name, detail: "Place" })),
       ...newsDrafts.map((item) => ({ name: item.title, detail: "News" })),
@@ -1093,62 +1335,188 @@
         <article class="naviq-panel places-panel">
           <div class="naviq-panel-head">
             <h2>My places</h2>
-            <span>${publishedPlaces.length} live</span>
+            <span>${publishedPlaces.length} live · ${standaloneVisits.length} visits</span>
           </div>
           ${placeGroups.map((group) => `
-            <section class="place-category">
+            <section class="place-category" data-category="${esc(group.category)}">
               <div class="place-category-head">
-                <h3>${esc(group.category)}</h3>
+                <h3><span class="place-category-dot" aria-hidden="true"></span>${esc(group.category)}</h3>
                 <span>${group.items.length} ${group.items.length === 1 ? "place" : "places"}</span>
               </div>
               ${group.items.length
-                ? `<div class="place-chips">${group.items.map((item) => `<button type="button" data-place-id="${esc(item.id)}">${esc(item.name)}</button>`).join("")}</div>`
-                : `<p class="category-empty">No places added</p>`}
+                ? `<div class="place-chips">${group.items.map(({ item, collection }) => `<button type="button" data-place-id="${esc(item.id)}" data-place-collection="${collection}" aria-label="${esc(item.name)}${collection === "visited" ? " (visited place)" : ""}">${esc(item.name)}</button>`).join("")}</div>`
+                : '<span class="place-empty">No places yet</span>'}
             </section>`).join("")}
         </article>
         <article class="naviq-panel activity-panel">
-          <div class="naviq-panel-head">
-            <h2>News <span>${publishedNews.length}</span></h2>
-            <h2>Parking <span>${publishedParking.length}</span></h2>
+          <div class="naviq-panel-head map-panel-head">
+            <h2>Map</h2>
+            <span>${mapItems.length} ${mapItems.length === 1 ? "place" : "places"}</span>
           </div>
-          <div class="naviq-map" aria-label="Schematic place map">
-            ${mapPlaces.map((item) => {
-              const left = Math.max(4, Math.min(96, Number(item.x) / 700 * 100 || 50));
-              const top = Math.max(8, Math.min(92, Number(item.y) / 350 * 100 || 50));
-              return `<button class="map-pin" style="left:${left}%;top:${top}%\" type=\"button\" data-place-id=\"${esc(item.id)}\"><span>${esc(item.name)}</span></button>`;
-            }).join("")}
-            <span class="map-caption">Schematic view from saved coordinates</span>
-            <div class="map-controls" aria-hidden="true"><b>+</b><b>−</b></div>
+          <div class="naviq-map${mapTerrainMode ? " is-terrain" : ""}${mapSatelliteMode ? " is-satellite" : ""}${mapGlobeView ? " is-globe" : ""}${mapLabelsVisible ? "" : " is-labels-hidden"}" aria-label="Map preview of saved places">
+            <div class="map-canvas" style="transform:scale(${mapZoomLevel})">
+              <svg class="map-streets" viewBox="0 0 700 350" preserveAspectRatio="none" aria-hidden="true">
+                <path class="map-contour" d="M-25 55 C60 3 127 14 178 59 S280 120 359 67 495 8 566 48 659 98 735 38"/>
+                <path class="map-contour" d="M-25 78 C62 25 126 36 168 79 S281 143 366 91 493 32 558 71 660 119 735 61"/>
+                <path class="map-contour" d="M-25 302 C49 246 123 260 184 301 S298 359 372 315 504 249 575 289 658 340 735 284"/>
+                <path class="map-contour" d="M-25 280 C49 224 123 238 184 279 S298 337 372 293 504 227 575 267 658 318 735 262"/>
+                <path class="map-contour" d="M455 -20 C399 34 419 82 474 110 S542 167 507 207 476 275 532 321 616 360 665 374"/>
+                <path class="map-road map-road-major" d="M-30 252 C95 226 154 273 265 238 S470 195 730 239"/>
+                <path class="map-road" d="M74 -20 C111 62 91 122 131 194 S167 286 141 376"/>
+                <path class="map-road" d="M377 -24 C341 56 393 108 370 176 S334 282 365 377"/>
+                <path class="map-road" d="M-22 111 C130 93 204 130 327 100 S545 83 723 115"/>
+                <path class="map-road" d="M523 -20 C488 45 515 91 552 147 S599 256 579 371"/>
+                <path class="map-road-center" d="M-30 252 C95 226 154 273 265 238 S470 195 730 239"/>
+                <text x="105" y="95">SESSION ROAD</text>
+                <text x="520" y="184" transform="rotate(73 520 184)">BAGUIO CITY</text>
+              </svg>
+              ${visibleMapItems.map((entry, index) => {
+                const position = mapPosition(entry, index);
+                const category = String(getMapItemCategory(entry) || "");
+                const color = mapCategoryColors[category] || "#f39b52";
+                const key = mapItemKey(entry);
+                return `<button
+                  type="button"
+                  class="map-pin${key === selectedMapItemKey ? " is-selected" : ""}"
+                  style="left:${position.left}%;top:${position.top}%;--map-pin-color:${color}"
+                  data-map-select="${esc(entry.item.id)}"
+                  data-map-collection="${entry.collection}"
+                  aria-label="Select ${esc(entry.item.name)}"
+                  aria-pressed="${key === selectedMapItemKey}"
+                  title="${esc(entry.item.name)}"
+                ><span class="map-pin-marker" aria-hidden="true"></span><span class="map-pin-label">${esc(entry.item.name)}</span></button>`;
+              }).join("")}
+            </div>
+            <div class="map-top-tools">
+              <label class="map-search" for="map-place-search">
+                <span aria-hidden="true">⌕</span>
+                <input id="map-place-search" type="search" value="${esc(mapSearchQuery)}" placeholder="Search your places" autocomplete="off">
+              </label>
+              <div class="map-filters" role="group" aria-label="Filter map places">
+                <button type="button" class="map-filter${mapCategoryFilter === "All" ? " is-active" : ""}" data-map-filter="All" aria-pressed="${mapCategoryFilter === "All"}">All <span>${mapItems.length}</span></button>
+                ${placeCategories.filter((category) => mapCategoryCounts[category] > 0).map((category) => `
+                  <button type="button" class="map-filter${mapCategoryFilter === category ? " is-active" : ""}" data-map-filter="${esc(category)}" aria-pressed="${mapCategoryFilter === category}">
+                    <i style="--map-pin-color:${mapCategoryColors[category]}" aria-hidden="true"></i>${esc(category === "Food & Markets" ? "Food" : category)} <span>${mapCategoryCounts[category]}</span>
+                  </button>`).join("")}
+              </div>
+            </div>
+            <button type="button" class="map-layers-launcher" data-map-layers-toggle aria-label="Open map details" aria-expanded="${mapLayersPanelOpen}">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 7 9-4 9 4-9 4-9-4Zm0 5 9 4 9-4M3 17l9 4 9-4"/></svg>
+              <span>Layers</span>
+            </button>
+            ${mapLayersPanelOpen ? `<section class="map-layer-panel" role="dialog" aria-label="Map details">
+              <header class="map-layer-panel-head">
+                <h3>Map details</h3>
+                <button type="button" data-map-layers-close aria-label="Close map details">⌃</button>
+              </header>
+              <div class="map-layer-options" aria-label="Map details">
+                ${[
+                  ["transit", "Transit", "M"],
+                  ["traffic", "Traffic", "↗"],
+                  ["biking", "Biking", "↔"],
+                  ["terrain", "Terrain", "▲"],
+                  ["street-view", "Street View", "●"],
+                  ["wildfires", "Wildfires", "♨"],
+                  ["air-quality", "Air Quality", "≋"],
+                ].map(([key, label, icon]) => {
+                  const active = key === "terrain" ? mapTerrainMode : mapDetailLayers.has(key);
+                  return `<button type="button" class="map-layer-option${active ? " is-active" : ""}" data-map-detail="${key}" aria-pressed="${active}">
+                    <span class="map-layer-art map-art-${key}" aria-hidden="true"><i>${icon}</i></span>
+                    <span>${label}</span>
+                  </button>`;
+                }).join("")}
+              </div>
+              <hr>
+              <h4>Map tools</h4>
+              <div class="map-tool-options">
+                <button type="button" data-map-tool="travel-time"><span class="map-tool-art travel-time-art" aria-hidden="true">◉</span><span>Travel time</span></button>
+                <button type="button" data-map-tool="measure"><span class="map-tool-art measure-art" aria-hidden="true">／</span><span>Measure</span></button>
+              </div>
+              <hr>
+              <h4>Map type</h4>
+              <div class="map-type-options" role="group" aria-label="Map type">
+                <button type="button" class="map-type-option${mapSatelliteMode ? "" : " is-active"}" data-map-type="default" aria-pressed="${!mapSatelliteMode}">
+                  <span class="map-type-art map-type-default" aria-hidden="true"></span><span>Default</span>
+                </button>
+                <button type="button" class="map-type-option${mapSatelliteMode ? " is-active" : ""}" data-map-type="satellite" aria-pressed="${mapSatelliteMode}">
+                  <span class="map-type-art map-type-satellite" aria-hidden="true"></span><span>Satellite</span>
+                </button>
+              </div>
+              <div class="map-layer-preferences">
+                <button type="button" data-map-preference="globe" aria-pressed="${mapGlobeView}"><i aria-hidden="true">${mapGlobeView ? "✓" : ""}</i>Globe view <span aria-hidden="true">?</span></button>
+                <button type="button" data-map-preference="labels" aria-pressed="${mapLabelsVisible}"><i aria-hidden="true">${mapLabelsVisible ? "✓" : ""}</i>Labels</button>
+              </div>
+            </section>` : ""}
+            ${visibleMapItems.length ? "" : '<p class="map-empty">No places match your search.</p>'}
+            <div class="map-controls" aria-label="Map controls">
+              <button type="button" data-map-zoom="in" aria-label="Zoom in">+</button>
+              <button type="button" data-map-zoom="out" aria-label="Zoom out">−</button>
+              <button type="button" data-map-reset aria-label="Reset map view">⌖</button>
+            </div>
+            ${selectedMapItem ? (() => {
+              const { item, collection } = selectedMapItem;
+              const category = String(getMapItemCategory(selectedMapItem) || "Place");
+              const details = collection === "visited"
+                ? `${category} · Visited ${item.date || "date not set"}`
+                : `${category} · ${item.type || "Place"}`;
+              const query = item.q || `${item.name}, Baguio City`;
+              const rating = Number(item.rating);
+              return `<div class="map-place-card">
+                <div class="map-place-copy">
+                  <div class="map-place-title">
+                    <i style="--map-pin-color:${mapCategoryColors[category] || "#f39b52"}" aria-hidden="true"></i>
+                    <b>${esc(item.name)}</b>
+                    ${collection === "visited" && Number.isFinite(rating) ? `<span class="map-place-rating" aria-label="${rating} out of 5 stars">${"★".repeat(Math.max(0, Math.min(5, rating)))}</span>` : ""}
+                  </div>
+                  <small>${esc(details)}</small>
+                </div>
+                <div class="map-place-actions">
+                  <a href="https://www.google.com/maps/search/?api=1&amp;query=${encodeURIComponent(query)}" target="_blank" rel="noopener noreferrer">Directions</a>
+                  <button type="button" data-place-id="${esc(item.id)}" data-place-collection="${collection}">View details</button>
+                </div>
+              </div>`;
+            })() : ""}
           </div>
         </article>
       </section>
       <section class="naviq-bottom">
         <article class="naviq-panel calendar-panel">
           <div class="calendar-head">
-            <button type="button" aria-label="Previous month">‹</button>
-            <h2>${esc(monthName)}</h2>
-            <button type="button" aria-label="Next month">›</button>
+            <button type="button" data-calendar-month="-1" aria-label="Previous month">‹</button>
+            <h2 aria-live="polite" aria-atomic="true">${esc(monthName)}</h2>
+            <button type="button" data-calendar-month="1" aria-label="Next month">›</button>
           </div>
           <div class="calendar-weekdays" aria-hidden="true"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div>
           <div class="calendar-grid">${calendarCells.join("")}</div>
-          <p class="calendar-note">Tinted days are visits. The solid day is today.</p>
+          <div class="calendar-legend" role="group" aria-label="Calendar legend">
+            <span><i class="calendar-legend-dot visit-dot" aria-hidden="true"></i>Visit</span>
+            <span><i class="calendar-legend-dot today-dot" aria-hidden="true"></i>Today</span>
+          </div>
         </article>
         <article class="naviq-panel visits-panel">
           <div class="naviq-panel-head">
             <h2>Latest visits</h2>
-            <button type="button" data-jump="visited" aria-label="View visited places">›</button>
+            <button
+              type="button"
+              data-toggle-visits
+              aria-label="${latestVisitsExpanded ? "Collapse" : "Expand"} latest visits"
+              aria-expanded="${latestVisitsExpanded}"
+              aria-controls="latest-visits-content"
+            ><span aria-hidden="true">›</span></button>
           </div>
-          ${recentVisited.length
-            ? `<div class="visit-list">${recentVisited.map((item) => {
-                const initials = String(item.name || "?").split(" ").map((word) => word[0]).join("").slice(0, 2).toUpperCase();
-                const rating = Math.max(0, Math.min(5, Number(item.rating) || 0));
-                return `<button type="button" class="visit-row" data-place-id="${esc(item.id)}">
-                  <span class="visit-avatar">${esc(initials)}</span>
-                  <span class="visit-copy"><b>${esc(item.name)}</b><small>${esc(item.category)} · ${item.status === "Draft" ? "✎ Draft" : "✓ Published"}</small></span>
-                  <span class="visit-meta"><span aria-label="${rating} out of 5 stars">${"★".repeat(rating)}${"☆".repeat(5 - rating)}</span><small>${esc(item.date || "")}</small></span>
-                </button>`;
-              }).join("")}</div>`
-            : '<div class="empty">No visited places recorded yet.</div>'}
+          <div id="latest-visits-content"${latestVisitsExpanded ? "" : " hidden"}>
+            ${recentVisited.length
+              ? `<div class="visit-list">${recentVisited.map((item) => {
+                  const initials = String(item.name || "?").split(" ").map((word) => word[0]).join("").slice(0, 2).toUpperCase();
+                  const rating = Math.max(0, Math.min(5, Number(item.rating) || 0));
+                  return `<button type="button" class="visit-row" data-place-id="${esc(item.id)}" data-place-collection="visited">
+                    <span class="visit-avatar">${esc(initials)}</span>
+                    <span class="visit-copy"><b>${esc(item.name)}</b><small>${esc(item.category)} · ${item.status === "Draft" ? "✎ Draft" : "✓ Published"}</small></span>
+                    <span class="visit-meta"><span aria-label="${rating} out of 5 stars">${"★".repeat(rating)}${"☆".repeat(5 - rating)}</span><small>${esc(item.date || "")}</small></span>
+                  </button>`;
+                }).join("")}</div>`
+              : '<div class="empty">No visited places recorded yet.</div>'}
+          </div>
         </article>
       </section>
       ${draftQueue.length ? `<section class="naviq-review"><h2>Needs review</h2>${draftQueue.map((item) => `<div><b>${esc(item.name)}</b><span>${esc(item.detail)}</span></div>`).join("")}</section>` : ""}`;
@@ -1156,7 +1524,162 @@
     const seedButton = $("seed");
     if (seedButton) seedButton.addEventListener("click", seedData);
 
-    $("dashboard-content").addEventListener("click", (event) => {
+    const mapLayersButton = document.querySelector(".map-layers-launcher");
+    if (mapLayersButton) {
+      mapLayersButton.onclick = () => {
+        mapLayersPanelOpen = true;
+        renderDashboard();
+        const closeButton = document.querySelector(".map-layer-panel-head button");
+        if (closeButton) closeButton.focus();
+      };
+    }
+
+    const mapLayersCloseButton = document.querySelector(".map-layer-panel-head button");
+    if (mapLayersCloseButton) {
+      mapLayersCloseButton.onclick = () => {
+        mapLayersPanelOpen = false;
+        renderDashboard();
+        const layersButton = document.querySelector(".map-layers-launcher");
+        if (layersButton) layersButton.focus();
+      };
+    }
+
+    const mapViewport = document.querySelector(".naviq-map");
+    if (mapViewport) {
+      mapViewport.addEventListener(
+        "wheel",
+        (event) => {
+          if (
+            event.target.closest(".map-layer-panel") ||
+            event.target.closest(".map-top-tools")
+          ) {
+            return;
+          }
+
+          event.preventDefault();
+          const nextZoom = Math.max(
+            0.8,
+            Math.min(1.7, mapZoomLevel + (event.deltaY < 0 ? 0.1 : -0.1)),
+          );
+          if (nextZoom === mapZoomLevel) return;
+          mapZoomLevel = nextZoom;
+          const mapCanvas = document.querySelector(".map-canvas");
+          if (mapCanvas) mapCanvas.style.transform = `scale(${mapZoomLevel})`;
+        },
+        { passive: false },
+      );
+    }
+
+    $("dashboard-content").onclick = (event) => {
+      const mapDetailButton = event.target.closest("[data-map-detail]");
+      if (mapDetailButton) {
+        const detail = mapDetailButton.dataset.mapDetail;
+        if (detail === "terrain") {
+          mapTerrainMode = !mapTerrainMode;
+        } else if (mapDetailLayers.has(detail)) {
+          mapDetailLayers.delete(detail);
+        } else {
+          mapDetailLayers.add(detail);
+        }
+        renderDashboard();
+        return;
+      }
+
+      const mapTypeButton = event.target.closest("[data-map-type]");
+      if (mapTypeButton) {
+        mapSatelliteMode = mapTypeButton.dataset.mapType === "satellite";
+        renderDashboard();
+        return;
+      }
+
+      const mapPreferenceButton = event.target.closest("[data-map-preference]");
+      if (mapPreferenceButton) {
+        if (mapPreferenceButton.dataset.mapPreference === "labels") {
+          mapLabelsVisible = !mapLabelsVisible;
+        } else {
+          mapGlobeView = !mapGlobeView;
+        }
+        renderDashboard();
+        return;
+      }
+
+      const mapToolButton = event.target.closest("[data-map-tool]");
+      if (mapToolButton) {
+        toast("Map tools need live geographic data and are not available in this preview.");
+        return;
+      }
+
+      const mapFilterButton = event.target.closest("[data-map-filter]");
+      if (mapFilterButton) {
+        const nextFilter = mapFilterButton.dataset.mapFilter;
+        mapCategoryFilter = mapCategoryFilter === nextFilter ? "All" : nextFilter;
+        renderDashboard();
+        return;
+      }
+
+      const mapZoomButton = event.target.closest("[data-map-zoom]");
+      if (mapZoomButton) {
+        mapZoomLevel = Math.max(
+          0.8,
+          Math.min(1.7, mapZoomLevel + (mapZoomButton.dataset.mapZoom === "in" ? 0.15 : -0.15)),
+        );
+        renderDashboard();
+        return;
+      }
+
+      if (event.target.closest("[data-map-reset]")) {
+        mapZoomLevel = 1;
+        mapCategoryFilter = "All";
+        mapSearchQuery = "";
+        renderDashboard();
+        return;
+      }
+
+      const mapPin = event.target.closest("[data-map-select]");
+      if (mapPin) {
+        selectedMapItemKey = `${mapPin.dataset.mapCollection}:${mapPin.dataset.mapSelect}`;
+        renderDashboard();
+        return;
+      }
+
+      const visitsToggle = event.target.closest("[data-toggle-visits]");
+      if (visitsToggle) {
+        latestVisitsExpanded = !latestVisitsExpanded;
+        renderDashboard();
+        return;
+      }
+
+      const monthButton = event.target.closest("[data-calendar-month]");
+      if (monthButton) {
+        dashboardCalendarMonth = new Date(
+          dashboardCalendarMonth.getFullYear(),
+          dashboardCalendarMonth.getMonth() + Number(monthButton.dataset.calendarMonth),
+          1,
+        );
+        renderDashboard();
+        return;
+      }
+
+      const dateButton = event.target.closest("[data-calendar-date]");
+      if (dateButton) {
+        const dateKey = dateButton.dataset.calendarDate;
+        selectedDashboardDate = dateKey;
+        const selectedDate = new Date(`${dateKey}T00:00:00`);
+        const formattedDate = selectedDate.toLocaleDateString("en-US", {
+          dateStyle: "long",
+        });
+        const visits = data.visited.filter(
+          (item) => item.date && String(item.date).slice(0, 10) === dateKey,
+        );
+        renderDashboard();
+        toast(
+          visits.length
+            ? `${visits.length} ${visits.length === 1 ? "visit" : "visits"} on ${formattedDate}: ${visits.map((item) => item.name || "Unnamed visit").join(", ")}`
+            : `No visits on ${formattedDate}.`,
+        );
+        return;
+      }
+
       const jump = event.target.closest("[data-jump]");
       if (jump) {
         tab = jump.dataset.jump;
@@ -1170,10 +1693,24 @@
 
       const placeButton = event.target.closest("[data-place-id]");
       if (placeButton) {
-        const place = data.places.find((item) => item.id === placeButton.dataset.placeId);
-        if (place) openForm("places", place);
+        const collection = placeButton.dataset.placeCollection || "places";
+        const item = data[collection].find(
+          (record) => record.id === placeButton.dataset.placeId,
+        );
+        if (item) openForm(collection, item);
       }
-    });
+    };
+
+    $("dashboard-content").oninput = (event) => {
+      const mapSearchInput = event.target.closest("#map-place-search");
+      if (!mapSearchInput) return;
+      const cursorPosition = mapSearchInput.selectionStart;
+      mapSearchQuery = mapSearchInput.value;
+      renderDashboard();
+      const updatedSearchInput = $("map-place-search");
+      updatedSearchInput.focus();
+      updatedSearchInput.setSelectionRange(cursorPosition, cursorPosition);
+    };
   }
 
   function renderSettingsView(view) {
