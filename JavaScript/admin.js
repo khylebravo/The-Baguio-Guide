@@ -244,12 +244,11 @@
   let mapSearchQuery = "";
   let mapCategoryFilter = "All";
   let mapZoomLevel = 1;
-  let mapTerrainMode = false;
+  let selectedMapDetail = "";
   let mapSatelliteMode = false;
   let mapLabelsVisible = true;
   let mapGlobeView = false;
   let mapLayersPanelOpen = false;
-  const mapDetailLayers = new Set();
   let selectedMapItemKey = "";
 
   function createLocalDatabase() {
@@ -394,6 +393,7 @@
       button.textContent = label;
       button.setAttribute("aria-current", String(key === tab));
       button.addEventListener("click", () => {
+        mapLayersPanelOpen = false;
         tab = key;
         query = "";
         globalSearchQuery = "";
@@ -746,7 +746,7 @@
     ];
   }
 
-  function handleTableAction(event, key) {
+  async function handleTableAction(event, key) {
     const button = event.target.closest("button");
     if (!button) return;
 
@@ -761,9 +761,11 @@
     const item = findItem(key, id);
     const label = item && (item.name || item.title);
     if (
-      !window.confirm(
+      !(await askForConfirmation(
+        "Delete this item?",
         `Delete "${label || "this item"}" permanently? This cannot be undone.`,
-      )
+        "Delete permanently",
+      ))
     ) {
       return;
     }
@@ -996,6 +998,27 @@
   function closeForm() {
     $("ov").hidden = true;
     currentForm = null;
+  }
+
+  let confirmationResolver = null;
+  const confirmationDialog = $("confirm-dialog");
+  confirmationDialog.addEventListener("close", () => {
+    if (!confirmationResolver) return;
+    const resolve = confirmationResolver;
+    confirmationResolver = null;
+    resolve(confirmationDialog.returnValue === "confirm");
+  });
+
+  function askForConfirmation(title, message, confirmLabel) {
+    $("confirm-title").textContent = title;
+    $("confirm-message").textContent = message;
+    $("confirm-accept").textContent = confirmLabel;
+    return new Promise((resolve) => {
+      confirmationResolver = resolve;
+      confirmationDialog.returnValue = "";
+      confirmationDialog.showModal();
+      $("confirm-cancel").focus();
+    });
   }
 
   $("dcancel").addEventListener("click", closeForm);
@@ -1353,7 +1376,7 @@
             <h2>Map</h2>
             <span>${mapItems.length} ${mapItems.length === 1 ? "place" : "places"}</span>
           </div>
-          <div class="naviq-map${mapTerrainMode ? " is-terrain" : ""}${mapSatelliteMode ? " is-satellite" : ""}${mapGlobeView ? " is-globe" : ""}${mapLabelsVisible ? "" : " is-labels-hidden"}" aria-label="Map preview of saved places">
+          <div class="naviq-map${selectedMapDetail === "terrain" ? " is-terrain" : ""}${mapSatelliteMode ? " is-satellite" : ""}${mapGlobeView ? " is-globe" : ""}${mapLabelsVisible ? "" : " is-labels-hidden"}" aria-label="Map preview of saved places">
             <div class="map-canvas" style="transform:scale(${mapZoomLevel})">
               <svg class="map-streets" viewBox="0 0 700 350" preserveAspectRatio="none" aria-hidden="true">
                 <path class="map-contour" d="M-25 55 C60 3 127 14 178 59 S280 120 359 67 495 8 566 48 659 98 735 38"/>
@@ -1407,7 +1430,7 @@
             ${mapLayersPanelOpen ? `<section class="map-layer-panel" role="dialog" aria-label="Map details">
               <header class="map-layer-panel-head">
                 <h3>Map details</h3>
-                <button type="button" data-map-layers-close aria-label="Close map details">⌃</button>
+                <button type="button" data-map-layers-close aria-label="Back to map layers">← Back</button>
               </header>
               <div class="map-layer-options" aria-label="Map details">
                 ${[
@@ -1419,7 +1442,7 @@
                   ["wildfires", "Wildfires", "♨"],
                   ["air-quality", "Air Quality", "≋"],
                 ].map(([key, label, icon]) => {
-                  const active = key === "terrain" ? mapTerrainMode : mapDetailLayers.has(key);
+                  const active = selectedMapDetail === key;
                   return `<button type="button" class="map-layer-option${active ? " is-active" : ""}" data-map-detail="${key}" aria-pressed="${active}">
                     <span class="map-layer-art map-art-${key}" aria-hidden="true"><i>${icon}</i></span>
                     <span>${label}</span>
@@ -1571,24 +1594,36 @@
     }
 
     $("dashboard-content").onclick = (event) => {
+      if (
+        mapLayersPanelOpen &&
+        !event.target.closest(".map-layer-panel") &&
+        !event.target.closest(".map-layers-launcher")
+      ) {
+        mapLayersPanelOpen = false;
+        const panel = document.querySelector(".map-layer-panel");
+        if (panel) panel.remove();
+        const layersButton = document.querySelector(".map-layers-launcher");
+        if (layersButton) layersButton.setAttribute("aria-expanded", "false");
+      }
+
       const mapDetailButton = event.target.closest("[data-map-detail]");
       if (mapDetailButton) {
         const detail = mapDetailButton.dataset.mapDetail;
-        if (detail === "terrain") {
-          mapTerrainMode = !mapTerrainMode;
-        } else if (mapDetailLayers.has(detail)) {
-          mapDetailLayers.delete(detail);
-        } else {
-          mapDetailLayers.add(detail);
-        }
+        selectedMapDetail = selectedMapDetail === detail ? "" : detail;
+        mapLayersPanelOpen = false;
         renderDashboard();
+        const layersButton = document.querySelector(".map-layers-launcher");
+        if (layersButton) layersButton.focus();
         return;
       }
 
       const mapTypeButton = event.target.closest("[data-map-type]");
       if (mapTypeButton) {
         mapSatelliteMode = mapTypeButton.dataset.mapType === "satellite";
+        mapLayersPanelOpen = false;
         renderDashboard();
+        const layersButton = document.querySelector(".map-layers-launcher");
+        if (layersButton) layersButton.focus();
         return;
       }
 
@@ -1599,12 +1634,19 @@
         } else {
           mapGlobeView = !mapGlobeView;
         }
+        mapLayersPanelOpen = false;
         renderDashboard();
+        const layersButton = document.querySelector(".map-layers-launcher");
+        if (layersButton) layersButton.focus();
         return;
       }
 
       const mapToolButton = event.target.closest("[data-map-tool]");
       if (mapToolButton) {
+        mapLayersPanelOpen = false;
+        renderDashboard();
+        const layersButton = document.querySelector(".map-layers-launcher");
+        if (layersButton) layersButton.focus();
         toast("Map tools need live geographic data and are not available in this preview.");
         return;
       }
@@ -1781,7 +1823,7 @@
         });
     });
 
-    view.addEventListener("click", (event) => {
+    view.addEventListener("click", async (event) => {
       const button = event.target.closest("[data-export]");
       if (button) {
         downloadJson(button.dataset.export);
@@ -1792,8 +1834,10 @@
         return;
       }
       if (event.target.closest("#reset-data")) {
-        const approved = window.confirm(
+        const approved = await askForConfirmation(
+          "Reset all data?",
           "Delete all places, visits, news, and parking records? This cannot be undone.",
+          "Reset all data",
         );
         if (!approved) return;
         Promise.all(
@@ -1848,7 +1892,13 @@
             throw new Error(`The ${collection} backup contains an invalid record.`);
           }
         }
-        if (!window.confirm("Import these records? Matching IDs will be overwritten.")) return;
+        if (
+          !(await askForConfirmation(
+            "Import backup?",
+            "Import these records? Matching IDs will be overwritten.",
+            "Import backup",
+          ))
+        ) return;
 
         const jobs = includedKeys.flatMap((collection) =>
           payload[collection].map((record, index) => {

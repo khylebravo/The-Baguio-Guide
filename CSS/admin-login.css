@@ -312,15 +312,16 @@ body {
     width: 100%;
     min-height: 100vh;
     min-height: 100dvh;
-    height: 100dvh;
+    height: auto;
     padding: 12px;
+    overflow-y: auto;
   }
 
   .admin-login-shell {
-    width: 100%;
-    height: calc(100dvh - 24px);
+    width: min(520px, 100%);
+    height: auto;
     min-height: 0;
-    max-height: calc(100dvh - 24px);
+    max-height: none;
     grid-template-columns: 1fr;
   }
 
@@ -332,7 +333,7 @@ body {
     grid-column: 1;
     width: 100%;
     min-height: 0;
-    height: 100%;
+    height: auto;
     align-content: start;
     place-items: center;
     padding: 24px 20px;
@@ -344,8 +345,8 @@ body {
 
   .admin-login-form-wrap {
     width: min(390px, 100%);
-    margin: auto;
-    transform: translateY(-56px);
+    margin: 0 auto;
+    transform: none;
   }
 
   .admin-login-heading {
@@ -367,6 +368,7 @@ body {
 
   .admin-login-panel {
     padding: 20px 18px;
+    align-content: center;
   }
 
   .admin-login-mobile-brand {
@@ -374,7 +376,7 @@ body {
   }
 
   .admin-login-form-wrap {
-    transform: translateY(-24px);
+    transform: none;
   }
 
   .admin-login-heading {

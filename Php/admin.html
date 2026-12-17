@@ -57,6 +57,14 @@
       </div>
     </div>
   </div>
+  <dialog id="confirm-dialog" class="confirm-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-message">
+    <h2 id="confirm-title"></h2>
+    <p id="confirm-message"></p>
+    <form method="dialog" class="acts">
+      <button class="btn alt" id="confirm-cancel" type="submit" value="cancel">Cancel</button>
+      <button class="btn danger" id="confirm-accept" type="submit" value="confirm">Confirm</button>
+    </form>
+  </dialog>
   <div id="toast" role="status" aria-live="polite"></div>
   <noscript><p class="noscript-message">JavaScript is required to use the admin dashboard.</p></noscript>
 </body>
