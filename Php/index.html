@@ -122,12 +122,12 @@
               >
                 Sign up
               </button>
+              <span class="auth-account" id="auth-account" hidden></span>
+              <button class="auth-link" id="auth-logout" type="button" hidden>
+                Log out
+              </button>
             </div>
           </details>
-          <span class="auth-account" id="auth-account" hidden></span>
-          <button class="auth-link" id="auth-logout" type="button" hidden>
-            Log out
-          </button>
         </div>
       </div>
     </header>
@@ -1199,16 +1199,31 @@
             </div>
             <div class="auth-field">
               <label for="auth-password">Password</label>
-              <input
-                id="auth-password"
-                name="password"
-                type="password"
-                autocomplete="current-password"
-                placeholder="Enter your password"
-                minlength="12"
-                maxlength="72"
-                aria-describedby="auth-password-error"
-              />
+              <div class="password-field-control">
+                <input
+                  id="auth-password"
+                  name="password"
+                  type="password"
+                  autocomplete="current-password"
+                  placeholder="Enter your password"
+                  minlength="12"
+                  maxlength="72"
+                  aria-describedby="auth-password-error"
+                />
+                <button
+                  class="password-visibility-toggle"
+                  type="button"
+                  data-password-target="auth-password"
+                  aria-label="Show password"
+                  aria-pressed="false"
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z" />
+                    <circle cx="12" cy="12" r="3" />
+                    <path class="password-eye-slash" d="m3 3 18 18" />
+                  </svg>
+                </button>
+              </div>
               <small class="auth-field-error" id="auth-password-error"></small>
             </div>
             <button class="auth-forgot" id="forgot-password" type="button">
@@ -1285,25 +1300,55 @@
               </div>
               <div class="auth-field">
                 <label for="reset-password">New password</label>
-                <input
-                  id="reset-password"
-                  type="password"
-                  autocomplete="new-password"
-                  minlength="12"
-                  maxlength="72"
-                  placeholder="At least 12 characters"
-                />
+                <div class="password-field-control">
+                  <input
+                    id="reset-password"
+                    type="password"
+                    autocomplete="new-password"
+                    minlength="12"
+                    maxlength="72"
+                    placeholder="At least 12 characters"
+                  />
+                  <button
+                    class="password-visibility-toggle"
+                    type="button"
+                    data-password-target="reset-password"
+                    aria-label="Show password"
+                    aria-pressed="false"
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z" />
+                      <circle cx="12" cy="12" r="3" />
+                      <path class="password-eye-slash" d="m3 3 18 18" />
+                    </svg>
+                  </button>
+                </div>
                 <small class="auth-field-error" id="reset-password-error"></small>
               </div>
               <div class="auth-field">
                 <label for="reset-password-confirm">Confirm new password</label>
-                <input
-                  id="reset-password-confirm"
-                  type="password"
-                  autocomplete="new-password"
-                  maxlength="72"
-                  placeholder="Re-enter your new password"
-                />
+                <div class="password-field-control">
+                  <input
+                    id="reset-password-confirm"
+                    type="password"
+                    autocomplete="new-password"
+                    maxlength="72"
+                    placeholder="Re-enter your new password"
+                  />
+                  <button
+                    class="password-visibility-toggle"
+                    type="button"
+                    data-password-target="reset-password-confirm"
+                    aria-label="Show password"
+                    aria-pressed="false"
+                  >
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                      <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z" />
+                      <circle cx="12" cy="12" r="3" />
+                      <path class="password-eye-slash" d="m3 3 18 18" />
+                    </svg>
+                  </button>
+                </div>
                 <small class="auth-field-error" id="reset-password-confirm-error"></small>
               </div>
               <button class="btn auth-submit" id="reset-submit" type="submit">
@@ -1333,14 +1378,29 @@
             </div>
             <div class="auth-field">
               <label for="auth-sms-password">Password</label>
-              <input
-                id="auth-sms-password"
-                type="password"
-                autocomplete="current-password"
-                placeholder="Enter your password"
-                maxlength="72"
-                aria-describedby="auth-sms-password-error"
-              />
+              <div class="password-field-control">
+                <input
+                  id="auth-sms-password"
+                  type="password"
+                  autocomplete="current-password"
+                  placeholder="Enter your password"
+                  maxlength="72"
+                  aria-describedby="auth-sms-password-error"
+                />
+                <button
+                  class="password-visibility-toggle"
+                  type="button"
+                  data-password-target="auth-sms-password"
+                  aria-label="Show password"
+                  aria-pressed="false"
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z" />
+                    <circle cx="12" cy="12" r="3" />
+                    <path class="password-eye-slash" d="m3 3 18 18" />
+                  </svg>
+                </button>
+              </div>
               <small class="auth-field-error" id="auth-sms-password-error"></small>
             </div>
             <div class="auth-field">
@@ -1388,6 +1448,54 @@
           <p class="auth-privacy">
             Your details are only used to manage your account.
           </p>
+        </div>
+      </section>
+    </div>
+    <div class="idle-overlay" id="idle-timeout-overlay" hidden>
+      <section
+        class="idle-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="idle-timeout-title"
+        aria-describedby="idle-timeout-message"
+      >
+        <h2 id="idle-timeout-title">Are you still there?</h2>
+        <p id="idle-timeout-message">
+          You’ll be logged out soon due to inactivity. Stay signed in to keep
+          your session active.
+        </p>
+        <p class="idle-status" id="idle-timeout-status" aria-live="polite"></p>
+        <div class="idle-actions">
+          <button class="btn alt" id="idle-stay-signed-in" type="button">
+            Stay signed in
+          </button>
+          <button class="btn" id="idle-log-out" type="button">Log out</button>
+        </div>
+      </section>
+    </div>
+    <div class="idle-overlay logout-confirm-overlay" id="logout-confirm-overlay" hidden>
+      <section
+        class="idle-dialog"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="logout-confirm-title"
+        aria-describedby="logout-confirm-description"
+      >
+        <h2 id="logout-confirm-title">Log out?</h2>
+        <p id="logout-confirm-description">
+          Are you sure you want to log out of your account?
+        </p>
+        <p
+          class="logout-confirm-message"
+          id="logout-confirm-message"
+          role="alert"
+          aria-live="polite"
+        ></p>
+        <div class="idle-actions">
+          <button class="btn alt" id="logout-cancel" type="button">Cancel</button>
+          <button class="btn logout-confirm-button" id="logout-confirm" type="button">
+            Log out
+          </button>
         </div>
       </section>
     </div>
