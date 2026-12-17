@@ -2457,6 +2457,10 @@ let mfaChallenge = null;
 const authAccount = $("auth-account");
 const authSwitch = $("auth-switch");
 const authSwitchButton = authSwitch.querySelector("button");
+const idleTimeoutOverlay = $("idle-timeout-overlay");
+const logoutConfirmOverlay = $("logout-confirm-overlay");
+const IDLE_WARNING_MS = 14 * 60 * 1000;
+const IDLE_TIMEOUT_MS = 15 * 60 * 1000;
 const authApiHost =
   window.location.hostname === "localhost" ? "localhost" : "127.0.0.1";
 const AUTH_API_BASE =
@@ -2464,6 +2468,15 @@ const AUTH_API_BASE =
 let authMode = "login";
 let authReturnFocus = null;
 let resetOtpRequested = false;
+let idleWarningTimer = null;
+let idleLogoutTimer = null;
+let idleCountdownTimer = null;
+let idleLogoutRetryTimer = null;
+let idleLogoutAt = 0;
+let lastUserActivityAt = 0;
+let signedIn = false;
+let idleLogoutInProgress = false;
+let lastActivityEventAt = 0;
 
 async function authApiRequest(path, payload) {
   const csrfResponse = await fetch(`${AUTH_API_BASE}/csrf`, {
@@ -2494,7 +2507,98 @@ function setAuthAccount(user) {
   $("open-signup").hidden = Boolean(user);
   $("auth-logout").hidden = !user;
   authAccount.hidden = !user;
-  authAccount.textContent = user ? `Hi, ${user.name}` : "";
+  authAccount.textContent = user ? user.name : "";
+  signedIn = Boolean(user);
+  if (signedIn) scheduleIdleTimeout();
+  else clearIdleTimeouts();
+}
+
+function clearIdleTimeouts() {
+  clearTimeout(idleWarningTimer);
+  clearTimeout(idleLogoutTimer);
+  clearTimeout(idleLogoutRetryTimer);
+  clearInterval(idleCountdownTimer);
+  idleWarningTimer = null;
+  idleLogoutTimer = null;
+  idleLogoutRetryTimer = null;
+  idleCountdownTimer = null;
+  idleLogoutInProgress = false;
+  idleTimeoutOverlay.hidden = true;
+  $("idle-timeout-status").textContent = "";
+}
+
+function scheduleIdleTimeout() {
+  clearIdleTimeouts();
+  if (!signedIn) return;
+  lastUserActivityAt = Date.now();
+  idleLogoutAt = lastUserActivityAt + IDLE_TIMEOUT_MS;
+  idleWarningTimer = setTimeout(showIdleTimeoutWarning, IDLE_WARNING_MS);
+  idleLogoutTimer = setTimeout(() => void logOutForIdle(), IDLE_TIMEOUT_MS);
+}
+
+function updateIdleCountdown() {
+  const remainingSeconds = Math.max(
+    0,
+    Math.ceil((idleLogoutAt - Date.now()) / 1000),
+  );
+  $("idle-timeout-status").textContent =
+    remainingSeconds === 1
+      ? "Logging out in 1 second."
+      : `Logging out in ${remainingSeconds} seconds.`;
+  if (remainingSeconds === 0) void logOutForIdle();
+}
+
+function showIdleTimeoutWarning() {
+  if (!signedIn || !idleTimeoutOverlay.hidden) return;
+  idleTimeoutOverlay.hidden = false;
+  $("idle-stay-signed-in").disabled = false;
+  $("idle-log-out").disabled = false;
+  updateIdleCountdown();
+  idleCountdownTimer = setInterval(updateIdleCountdown, 1000);
+  $("idle-stay-signed-in").focus();
+}
+
+async function logOutForIdle() {
+  if (!signedIn || idleLogoutInProgress) return;
+  idleLogoutInProgress = true;
+  clearTimeout(idleLogoutTimer);
+  clearTimeout(idleLogoutRetryTimer);
+  clearInterval(idleCountdownTimer);
+  idleLogoutTimer = null;
+  idleLogoutRetryTimer = null;
+  idleCountdownTimer = null;
+  $("idle-stay-signed-in").disabled = true;
+  $("idle-log-out").disabled = true;
+  $("idle-timeout-status").textContent = "Logging you out...";
+  try {
+    await authApiRequest("/logout", {});
+    setAuthAccount(null);
+  } catch (error) {
+    idleLogoutInProgress = false;
+    $("idle-stay-signed-in").disabled = false;
+    $("idle-log-out").disabled = false;
+    $("idle-timeout-status").textContent =
+      `Could not complete logout. Retrying shortly. ${authErrorMessage(error)}`;
+    idleLogoutRetryTimer = setTimeout(() => void logOutForIdle(), 15000);
+  }
+}
+
+function recordUserActivity() {
+  if (!signedIn || !idleTimeoutOverlay.hidden || idleLogoutInProgress) return;
+  const now = Date.now();
+  if (now - lastActivityEventAt < 1000) return;
+  lastActivityEventAt = now;
+  scheduleIdleTimeout();
+}
+
+function checkIdleTimeoutOnVisibility() {
+  if (!signedIn || document.visibilityState !== "visible") return;
+  const idleDuration = Date.now() - lastUserActivityAt;
+  if (idleDuration >= IDLE_TIMEOUT_MS) {
+    void logOutForIdle();
+  } else if (idleDuration >= IDLE_WARNING_MS) {
+    showIdleTimeoutWarning();
+  }
 }
 
 async function refreshAuthSession() {
@@ -2607,6 +2711,26 @@ function clearAuthFieldErrors() {
   ].forEach((inputId) => setAuthFieldError(inputId, ""));
 }
 
+function maskPasswordInputs(container) {
+  container.querySelectorAll("[data-password-target]").forEach((button) => {
+    const input = $(button.dataset.passwordTarget);
+    input.type = "password";
+    button.setAttribute("aria-label", "Show password");
+    button.setAttribute("aria-pressed", "false");
+  });
+}
+
+document.querySelectorAll("[data-password-target]").forEach((button) => {
+  button.addEventListener("click", () => {
+    const input = $(button.dataset.passwordTarget);
+    const isVisible = input.type === "password";
+    input.type = isVisible ? "text" : "password";
+    button.setAttribute("aria-label", isVisible ? "Hide password" : "Show password");
+    button.setAttribute("aria-pressed", String(isVisible));
+    input.focus();
+  });
+});
+
 [
   "auth-name",
   "auth-email",
@@ -2639,6 +2763,7 @@ function clearAuthFieldErrors() {
 function setAuthMode(mode) {
   authMode = mode;
   mfaChallenge = null;
+  maskPasswordInputs(authForm);
   showPasswordReset(false);
   const isSignup = mode === "signup";
   $("forgot-password").hidden = isSignup;
@@ -2679,6 +2804,7 @@ function setAuthMode(mode) {
 }
 
 function showSmsOptions(show) {
+  maskPasswordInputs(authSms);
   showPasswordReset(false);
   authSms.hidden = !show;
   $("auth-tabs").hidden = show;
@@ -2702,8 +2828,10 @@ function showPasswordReset(show) {
   passwordResetForm.hidden = !isReset;
   authSwitch.hidden = isReset;
   authSms.hidden = true;
+  if (!isReset) maskPasswordInputs(passwordResetForm);
   if (isReset) {
     passwordResetForm.reset();
+    maskPasswordInputs(passwordResetForm);
     resetOtpRequested = false;
     $("reset-verification-fields").hidden = true;
     [
@@ -2756,6 +2884,19 @@ function openAuthFromAccount(mode) {
   openAuth(mode);
 }
 
+function openLogoutConfirmation() {
+  logoutConfirmOverlay.hidden = false;
+  $("logout-confirm-message").textContent = "";
+  $("logout-confirm").disabled = false;
+  $("logout-cancel").disabled = false;
+  $("logout-cancel").focus();
+}
+
+function closeLogoutConfirmation() {
+  logoutConfirmOverlay.hidden = true;
+  $("auth-logout").focus();
+}
+
 $("open-login").addEventListener("click", () => openAuthFromAccount("login"));
 $("open-signup").addEventListener("click", () => openAuthFromAccount("signup"));
 $("auth-close").addEventListener("click", closeAuth);
@@ -2769,12 +2910,72 @@ $("reset-back").addEventListener("click", () => {
 $("login-tab").addEventListener("click", () => setAuthMode("login"));
 $("signup-tab").addEventListener("click", () => setAuthMode("signup"));
 $("sms-back").addEventListener("click", () => showSmsOptions(false));
-$("auth-logout").addEventListener("click", async () => {
+$("idle-stay-signed-in").addEventListener("click", () => {
+  if (signedIn) scheduleIdleTimeout();
+});
+$("idle-log-out").addEventListener("click", () => void logOutForIdle());
+idleTimeoutOverlay.addEventListener("keydown", (event) => {
+  if (event.key !== "Tab") return;
+  const stayButton = $("idle-stay-signed-in");
+  const logoutButton = $("idle-log-out");
+  if (event.shiftKey && document.activeElement === stayButton) {
+    event.preventDefault();
+    logoutButton.focus();
+  } else if (!event.shiftKey && document.activeElement === logoutButton) {
+    event.preventDefault();
+    stayButton.focus();
+  }
+});
+["pointermove", "pointerdown", "keydown", "touchstart", "scroll"].forEach(
+  (eventName) =>
+    document.addEventListener(eventName, recordUserActivity, {
+      passive: true,
+      capture: true,
+    }),
+);
+document.addEventListener("visibilitychange", checkIdleTimeoutOnVisibility);
+$("auth-logout").addEventListener("click", () => {
+  openLogoutConfirmation();
+});
+$("logout-cancel").addEventListener("click", closeLogoutConfirmation);
+logoutConfirmOverlay.addEventListener("keydown", (event) => {
+  const cancelButton = $("logout-cancel");
+  const logoutButton = $("logout-confirm");
+  if (event.key === "Escape") {
+    event.preventDefault();
+    closeLogoutConfirmation();
+  } else if (
+    event.key === "Tab" &&
+    event.shiftKey &&
+    document.activeElement === cancelButton
+  ) {
+    event.preventDefault();
+    logoutButton.focus();
+  } else if (
+    event.key === "Tab" &&
+    !event.shiftKey &&
+    document.activeElement === logoutButton
+  ) {
+    event.preventDefault();
+    cancelButton.focus();
+  }
+});
+$("logout-confirm").addEventListener("click", async () => {
+  const logoutButton = $("logout-confirm");
+  const cancelButton = $("logout-cancel");
+  logoutButton.disabled = true;
+  cancelButton.disabled = true;
+  $("logout-confirm-message").textContent = "";
   try {
     await authApiRequest("/logout", {});
     setAuthAccount(null);
+    logoutConfirmOverlay.hidden = true;
+    accountMenu.querySelector("summary").focus();
   } catch (error) {
-    window.alert(authErrorMessage(error));
+    $("logout-confirm-message").textContent = authErrorMessage(error);
+    logoutButton.disabled = false;
+    cancelButton.disabled = false;
+    logoutButton.focus();
   }
 });
 $("email-send-otp").addEventListener("click", async () => {

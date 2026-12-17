@@ -77,6 +77,8 @@ issuer/audience validation and a seven-day expiry; each JWT is backed by an
 expiring MongoDB session record, so logout revokes it immediately. Mutating
 auth requests require the signed CSRF token returned by `/api/auth/csrf`.
 On deployment, users with existing stateless login cookies must sign in again.
+The web client warns after 14 minutes without activity and calls the logout
+route after 15 minutes if the user does not choose to stay signed in.
 Register/login attempts are written to `audit_logs`.
 
 ## Google and Facebook sign-in
